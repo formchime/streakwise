@@ -110,7 +110,7 @@ npm run lint
 
 ## Support
 
-Bugs and questions: open an issue at https://github.com/smallbench-labs/streakwise/issues. Billing and refunds: support@formchime.com.
+Bugs and questions: open an issue at https://github.com/formchime/streakwise/issues. Billing and refunds: support@formchime.com.
 
 ## Clean-room statement
 
