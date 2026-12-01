@@ -10,6 +10,7 @@ import { DailyNoteIndex, isInDailyFolder, resolveDailySource } from './obsidian/
 import { sanitizeSettings } from './core/settingsSanitize';
 import { discoverProperties } from './core/discover';
 import { HabitPickerModal } from './ui/modals';
+import { TimerSet } from './core/timers';
 
 export const BLOCK_LANGUAGE = 'streakwise';
 
@@ -27,6 +28,8 @@ export default class StreakwisePlugin extends Plugin {
 	/** One shared scan of daily notes for all blocks. */
 	dailyIndex!: DailyNoteIndex;
 	settingTab!: StreakwiseSettingTab;
+	/** Pending license delays (e.g. the /deactivate time limit); cancelled on unload. */
+	private readonly timers = new TimerSet(() => window);
 
 	async onload() {
 		await this.loadSettings();
@@ -55,7 +58,7 @@ export default class StreakwisePlugin extends Plugin {
 				this.refreshBlocks();
 			},
 			() => performance.now(),
-			(ms) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); }),
+			(ms) => this.timers.sleep(ms),
 		);
 
 		if (!FREE_BUILD) {
@@ -94,6 +97,12 @@ export default class StreakwisePlugin extends Plugin {
 				void this.license.touch().then(() => this.license.refreshIfDue());
 			}, 3_600_000));
 		}
+	}
+
+	onunload() {
+		// Cancel pending timers so nothing runs on an unloaded plugin.
+		this.timers.dispose();
+		this.settingTab?.cancelScrollToPro();
 	}
 
 	/** Open this plugin's tab in Obsidian settings (empty-state button). */

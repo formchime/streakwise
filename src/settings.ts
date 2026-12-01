@@ -13,6 +13,7 @@ import { SourceSettings, resolveDailySource } from './obsidian/dataSource';
 import { renderLegendSwatches } from './obsidian/renderSvg';
 import { hasDeclarativeSettings } from './settingsCompat';
 import { appendLearnMoreLink, proConsentIsShown, scrollProSectionIntoView } from './ui/proScroll';
+import { TimerSet } from './core/timers';
 
 export interface StreakwiseSettings extends SourceSettings {
 	defaultHabit: string;
@@ -83,19 +84,32 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 
 	/** Set when openSettings({ scrollToPro: true }) runs; cleared once consent is in view or the tab hides. */
 	private pendingScrollToPro = false;
+	/** Retry timeouts of scheduleScrollToPro, cleared in hide() and on plugin unload. */
+	private readonly scrollTimers = new TimerSet(() => window);
+	private scrollFrame: number | null = null;
 
 	/** Opened from the free heatmap Pro hint: scroll to Pro / consent after the tab is drawn. */
 	scheduleScrollToPro() {
+		this.cancelScrollToPro();
 		this.pendingScrollToPro = true;
 		const tick = (n: number) => {
 			if (!this.pendingScrollToPro && n > 0) return;
 			this.scrollToProSection();
 			if (this.pendingScrollToPro && n < 25) {
-				window.setTimeout(() => tick(n + 1), 50);
+				this.scrollTimers.set(() => tick(n + 1), 50);
 			}
 		};
-		if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => tick(0));
-		else tick(0);
+		if (typeof window.requestAnimationFrame === 'function') {
+			this.scrollFrame = window.requestAnimationFrame(() => { this.scrollFrame = null; tick(0); });
+		} else tick(0);
+	}
+
+	/** Stops the scroll-to-Pro retries (tab hidden or plugin unloaded). */
+	cancelScrollToPro() {
+		this.pendingScrollToPro = false;
+		this.scrollTimers.clearAll();
+		if (this.scrollFrame !== null && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(this.scrollFrame);
+		this.scrollFrame = null;
 	}
 
 	scrollToProSection(): boolean {
@@ -149,7 +163,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 
 	hide(): void {
 		// Next time the tab opens, check the region again.
-		this.pendingScrollToPro = false;
+		this.cancelScrollToPro();
 		this.buyGate?.reset();
 		this.legacyBuyEl = null;
 		this.legacyRegionNoteEl = null;
