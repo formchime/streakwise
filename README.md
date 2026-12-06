@@ -6,6 +6,8 @@
 
 Turn the habit properties already in your daily notes, like `exercise: 30 min` or `reading: true`, into a yearly heatmap with your current streak, with no new note format to learn. **Free:** a yearly heatmap and daily streak for one habit per block, this week at a glance, property suggestions from your notes, and click a day to open its note; it works offline. **Pro** (US$12 once, plus tax where applicable; no subscription) adds flexible streaks (weekly goal, weekdays only or rest days, freezes, minimum amount), month, week, quarter and year-to-date views, several habits in one block, and PNG export.
 
+**[Product page and screenshots](https://formchime.com/streakwise/)** · **[Buy Streakwise Pro – US$12 once](https://formchime.com/streakwise/#pro)** · Install free: Settings → Community plugins → Browse → "Streakwise"
+
 ![Typing "exercise: 45 min" in today's daily note adds a cell to the heatmap](shots/free_heatmap_updates.gif)
 
 ## Features
