@@ -6,3 +6,4 @@
 - Map a task, an inline key, or a tag onto a habit name (`checkbox | morning run | run`).
 - The same habit on the same day counts once. Frontmatter wins, then an inline field, then a checked task, then a tag. An unchecked task does not count as done.
 - These sources are part of the free plugin. Pro is unchanged: flexible streaks, more views, several habits in one block, and PNG export.
+- Indented code, HTML comments, and code fences inside blockquotes are not habits. A fully struck-through task does not count. An unbracketed inline key keeps its spaces (`morning run:: 5` is `morning run`). Trailing punctuation and a task that is only a wikilink still match the habit name.

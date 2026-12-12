@@ -133,11 +133,113 @@ test('inline fields: frontmatter and fenced code are not read as the body', () =
 });
 
 test('inline scan stays fast on a long line', () => {
-	const line = `[note] ${'word '.repeat(4000)}run:: 3`;
+	const line = `${'word '.repeat(4000)}run:: 3`;
 	const t0 = performance.now();
 	const parsed = parseBodyHabits(line);
+	const brackets = parseBodyHabits(`[${'x'.repeat(8000)}`);
 	assert.ok(performance.now() - t0 < 200, 'long line should stay linear');
-	assert.deepEqual(parsed.inline, [{ key: 'run', value: 3 }]);
+	assert.equal(parsed.inline.length, 1);
+	assert.equal(parsed.inline[0]?.value, 3);
+	assert.ok(parsed.inline[0]?.key.endsWith('run'));
+	assert.notEqual(parsed.inline[0]?.key, 'run');
+	assert.deepEqual(brackets.inline, []);
+});
+
+test('indented code is skipped; nested list tasks still count', () => {
+	const parsed = parseBodyHabits([
+		'Some notes.',
+		'',
+		'    - [x] run',
+		'    run:: 5',
+		'\t- [x] hide',
+		'\thidden:: 9',
+		'- groceries',
+		'  - [x] stretch',
+		'    - [X] meditate',
+		'',
+		'    - [x] still nested',
+		'Back to prose.',
+		'    - [x] code again',
+		'    after:: 1',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['stretch', 'meditate', 'still nested']);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('HTML comments are skipped, including multi-line comments', () => {
+	const parsed = parseBodyHabits([
+		'<!-- - [x] run -->',
+		'<!--',
+		'run:: 7',
+		'- [x] hide',
+		'-->',
+		'- [x] show <!--',
+		'- [x] still hidden',
+		'secret:: 3',
+		'-->',
+		'- [x] after',
+		'keep:: 1 <!-- secret:: 9 -->',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['show', 'after']);
+	assert.deepEqual(parsed.inline, [{ key: 'keep', value: 1 }]);
+});
+
+test('a code fence inside a blockquote is still a fence', () => {
+	const parsed = parseBodyHabits([
+		'> ```',
+		'> - [x] run',
+		'> run:: 4',
+		'> ```',
+		'> - [x] kept',
+		'> ~~~',
+		'> - [x] also hidden',
+		'> swim:: 2',
+		'> ~~~',
+		'> - [x] outside',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['kept', 'outside']);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a fully struck-through task does not count', () => {
+	const parsed = parseBodyHabits([
+		'- [x] ~~walk~~',
+		'- [x] ~~Walk~~.',
+		'- [x] ~~not today~~',
+		'- [x] run',
+		'- [x] walk ~~slowly~~',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run', 'walk ~~slowly~~']);
+	const day = entry({ day: '2026-05-09', checkedTasks: parsed.checked });
+	assert.equal(readEntryHabit(day, 'walk', only({ sourceCheckboxes: true })), null);
+	assert.equal(readEntryHabit(day, 'run', only({ sourceCheckboxes: true })), 1);
+});
+
+test('unbracketed inline keys keep spaces, the way Dataview reads a full line', () => {
+	const field = (markdown: string) => parseBodyHabits(markdown).inline.map((f) => [f.key, f.value]);
+	assert.deepEqual(field('morning run:: 5'), [['morning run', 5]]);
+	assert.deepEqual(field('[morning run:: 8]'), [['morning run', 8]]);
+	assert.deepEqual(field('(morning run:: 2)'), [['morning run', 2]]);
+	assert.deepEqual(field('run:: 5'), [['run', 5]]);
+	assert.equal(field('morning run:: 5').some(([key]) => key === 'run'), false);
+	const day = entry({ day: '2026-05-10', inlineFields: [{ key: 'morning run', value: 5 }] });
+	assert.equal(readEntryHabit(day, 'morning run', only({ sourceInlineFields: true })), 5);
+	assert.equal(readEntryHabit(day, 'run', only({ sourceInlineFields: true })), null);
+});
+
+test('task text ignores trailing punctuation and a wikilink that is the whole task', () => {
+	const parsed = parseBodyHabits([
+		'- [x] run.',
+		'- [x] read!',
+		'- [x] [[Run]]',
+		'- [x] [[Notes/Focus]].',
+		'- [x] [[habits/Meditate|Sit]].',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run', 'read', 'Run', 'Focus', 'Meditate']);
+	const day = entry({ day: '2026-05-11', checkedTasks: parsed.checked });
+	assert.equal(readEntryHabit(day, 'run', only({ sourceCheckboxes: true })), 1);
+	assert.equal(readEntryHabit(day, 'focus', only({ sourceCheckboxes: true })), 1);
+	assert.equal(readEntryHabit(day, 'meditate', only({ sourceCheckboxes: true })), 1);
 });
 
 test('tags: #habit/name counts as done, and only when the source is on', () => {

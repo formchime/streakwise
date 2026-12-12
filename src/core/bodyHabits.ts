@@ -2,8 +2,9 @@ import { parseHabitValue } from './values';
 
 /**
  * Task checkboxes and Dataview-style inline fields in a note body.
- * Frontmatter and fenced code blocks are skipped so they are not read twice
- * and so an example in a code block does not count.
+ * Skipped, so an example does not count: YAML frontmatter, fenced code (including a fence
+ * in a blockquote), indented code blocks, and HTML comments.
+ * An unchecked task is not returned. A task whose whole text is struck through is not returned.
  */
 
 export interface ParsedBody {
@@ -15,8 +16,15 @@ export interface ParsedBody {
 
 const TASK_RE = /^(?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([^\]]*)\][ \t]*(.*)$/;
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-const TOKEN_RE = /(?:^|[\s([])([\p{L}_][\p{L}\p{N}_./-]*)::/gu;
 const WRAPPED_RE = /\[([^[\]\n]+?)::[ \t]*([^\]\n]*)\]|\(([^()\n]+?)::[ \t]*([^)\n]*)\)/g;
+/** Dataview full-line key: words, digits, and spaces. `morning run:: 5` is the key "morning run". */
+const UNBRACKETED_KEY = /^[\p{L}\p{N}_./-]+(?:[ \t]+[\p{L}\p{N}_./-]+)*$/u;
+const WIKILINK_RE = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]$/;
+
+interface ListFrame {
+	markerCol: number;
+	contentCol: number;
+}
 
 function skipFrontmatter(lines: string[]): number {
 	let i = 0;
@@ -27,10 +35,109 @@ function skipFrontmatter(lines: string[]): number {
 	return Math.min(lines.length, i + 1);
 }
 
-/** Drop a trailing run of tags (`run #daily` -> `run`) and one wrapping emphasis pair. */
+/** CommonMark columns: a tab advances to the next multiple of 4. */
+function splitIndent(line: string): { col: number; rest: string } {
+	let col = 0;
+	let i = 0;
+	while (i < line.length) {
+		const ch = line[i];
+		if (ch === ' ') { col++; i++; }
+		else if (ch === '\t') { col += 4 - (col % 4); i++; }
+		else break;
+	}
+	return { col, rest: line.slice(i) };
+}
+
+function listMarker(rest: string): string | null {
+	const m = /^([-*+]|\d+[.)])(?=[ \t]|$)/.exec(rest);
+	return m?.[1] ?? null;
+}
+
+/** A list marker indented 4 or more spaces is a code block, unless it is nested in an open list. */
+function canBeListItem(col: number, stack: readonly ListFrame[]): boolean {
+	if (col < 4) return true;
+	return stack.some((frame) => col >= frame.contentCol && col < frame.contentCol + 4);
+}
+
+function isIndentedCode(line: string, stack: readonly ListFrame[]): boolean {
+	const { col, rest } = splitIndent(line);
+	const marker = listMarker(rest);
+	if (marker && canBeListItem(col, stack)) return false;
+	if (stack.length === 0) return col >= 4;
+	const top = stack[stack.length - 1];
+	return !!top && col >= top.contentCol + 4;
+}
+
+function noteListItem(line: string, stack: ListFrame[]) {
+	const { col, rest } = splitIndent(line);
+	const marker = listMarker(rest);
+	while (stack.length > 0 && col < (stack[stack.length - 1]?.contentCol ?? 0)) stack.pop();
+	if (!marker || !canBeListItem(col, stack)) return;
+	while (stack.length > 0 && col <= (stack[stack.length - 1]?.markerCol ?? -1)) stack.pop();
+	stack.push({ markerCol: col, contentCol: col + marker.length + 1 });
+}
+
+/** Drop leading blockquote markers so a fence written as `> ``` ` is still a fence. */
+function stripBlockquotes(line: string): string {
+	let s = line;
+	for (;;) {
+		const m = /^( {0,3})>( ?)/.exec(s);
+		if (!m) break;
+		s = s.slice(m[0].length);
+	}
+	return s;
+}
+
+function fenceChar(line: string): '`' | '~' | null {
+	const ch = FENCE_RE.exec(line)?.[1]?.[0];
+	return ch === '`' || ch === '~' ? ch : null;
+}
+
+/** Remove `<!-- ... -->`, including when the comment runs across lines. */
+function maskComments(line: string, inComment: boolean): { text: string; inComment: boolean } {
+	let out = '';
+	let i = 0;
+	while (i < line.length) {
+		if (inComment) {
+			const end = line.indexOf('-->', i);
+			if (end < 0) return { text: out, inComment: true };
+			inComment = false;
+			i = end + 3;
+			continue;
+		}
+		const start = line.indexOf('<!--', i);
+		if (start < 0) {
+			out += line.slice(i);
+			break;
+		}
+		out += line.slice(i, start);
+		i = start + 4;
+		inComment = true;
+	}
+	return { text: out, inComment };
+}
+
+function stripTrailingPunct(text: string): string {
+	return text.replace(/[.,;:!?…)+]+$/u, '').trim();
+}
+
+/**
+ * Task text used for habit matching.
+ * A fully struck-through task is dropped. A wikilink that is the whole text uses the note name.
+ * Trailing punctuation is ignored (`run.` matches `run`).
+ */
 function cleanTaskText(raw: string): string {
 	let text = raw.trim().replace(/(?:\s+#[^\s#]+)+\s*$/u, '').trim();
-	const pairs: [string, string][] = [['**', '**'], ['__', '__'], ['~~', '~~'], ['*', '*'], ['_', '_']];
+	text = stripTrailingPunct(text);
+	const link = WIKILINK_RE.exec(text);
+	if (link?.[1]) {
+		const target = link[1].trim();
+		const slash = target.lastIndexOf('/');
+		text = (slash >= 0 ? target.slice(slash + 1) : target).trim();
+	}
+	text = stripTrailingPunct(text);
+	if (/^~~.+~~$/u.test(text)) return '';
+	const pairs: [string, string][] = [['**', '**'], ['__', '__'], ['*', '*'], ['_', '_']];
 	for (const [open, close] of pairs) {
 		if (text.startsWith(open) && text.endsWith(close) && text.length > open.length + close.length) {
 			text = text.slice(open.length, text.length - close.length).trim();
@@ -40,28 +147,32 @@ function cleanTaskText(raw: string): string {
 	return text;
 }
 
+/**
+ * Inline fields the way Dataview reads them.
+ * Bracketed keys may contain spaces: `[morning run:: 5]` and `(run:: true)`.
+ * An unbracketed field is the whole line. The key is everything before `::`, spaces included,
+ * so `morning run:: 5` is the habit "morning run", not "run".
+ * When a line already has a bracketed field, Dataview does not also read a full-line field.
+ */
 function inlineOnLine(line: string, into: { key: string; raw: string }[]) {
+	let wrapped = false;
 	WRAPPED_RE.lastIndex = 0;
-	const rest = line.replace(WRAPPED_RE, (full, bk: string | undefined, bv: string | undefined, pk: string | undefined, pv: string | undefined) => {
+	line.replace(WRAPPED_RE, (full, bk: string | undefined, bv: string | undefined, pk: string | undefined, pv: string | undefined) => {
 		const key = (bk ?? pk ?? '').trim();
 		const raw = (bv ?? pv ?? '').trim();
-		if (key) into.push({ key, raw });
-		return ' '.repeat(full.length);
+		if (key) {
+			into.push({ key, raw });
+			wrapped = true;
+		}
+		return full;
 	});
-	TOKEN_RE.lastIndex = 0;
-	const hits: { key: string; valueStart: number; index: number }[] = [];
-	let m: RegExpExecArray | null;
-	while ((m = TOKEN_RE.exec(rest)) !== null) {
-		hits.push({ key: m[1] ?? '', valueStart: m.index + m[0].length, index: m.index });
-	}
-	for (let n = 0; n < hits.length; n++) {
-		const hit = hits[n];
-		if (!hit?.key) continue;
-		const next = hits[n + 1];
-		let raw = rest.slice(hit.valueStart, next ? next.index : rest.length).trim();
-		raw = raw.replace(/[)\]]+$/u, '').trim();
-		into.push({ key: hit.key, raw });
-	}
+	if (wrapped) return;
+	const trimmed = line.trim();
+	const sep = trimmed.indexOf('::');
+	if (sep <= 0) return;
+	const key = trimmed.slice(0, sep).trim().replace(/[ \t]+/g, ' ');
+	if (!UNBRACKETED_KEY.test(key)) return;
+	into.push({ key, raw: trimmed.slice(sep + 2) });
 }
 
 /** Checked tasks and inline fields from markdown. Unchecked tasks are not returned. */
@@ -70,24 +181,29 @@ export function parseBodyHabits(markdown: string): ParsedBody {
 	const lines = text.split(/\r?\n/);
 	const start = skipFrontmatter(lines);
 	let fence: '`' | '~' | null = null;
+	let inComment = false;
+	const listStack: ListFrame[] = [];
 	const checked: string[] = [];
 	const rawInline: { key: string; raw: string }[] = [];
 	for (let i = start; i < lines.length; i++) {
-		const line = lines[i] ?? '';
-		const fenceMatch = FENCE_RE.exec(line);
-		const marker = fenceMatch?.[1]?.[0];
-		if (marker === '`' || marker === '~') {
+		const masked = maskComments(lines[i] ?? '', inComment);
+		inComment = masked.inComment;
+		const content = stripBlockquotes(masked.text);
+		const marker = fenceChar(content);
+		if (marker) {
 			if (fence === null) fence = marker;
 			else if (fence === marker) fence = null;
 			continue;
 		}
-		if (fence) continue;
-		const task = TASK_RE.exec(line);
+		if (fence || content.trim() === '') continue;
+		if (isIndentedCode(content, listStack)) continue;
+		noteListItem(content, listStack);
+		const task = TASK_RE.exec(content);
 		if (task && (task[1] ?? '').trim().toLowerCase() === 'x') {
 			const label = cleanTaskText(task[2] ?? '');
 			if (label) checked.push(label);
 		}
-		inlineOnLine(line, rawInline);
+		inlineOnLine(content, rawInline);
 	}
 	const inline: ParsedBody['inline'] = [];
 	const seen = new Set<string>();

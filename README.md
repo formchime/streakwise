@@ -60,8 +60,8 @@ Values:
 
 **Other ways to record a habit.** Frontmatter is always read. In **Settings → Streakwise → Habit sources** you can also turn on:
 
-- **Task checkboxes.** `- [x] run` counts as done for the habit `run`. `- [ ] run` does not count (it is not a miss and it is not added to a number). `x` and `X` are the only checked marks.
-- **Inline fields.** `habit:: 30` or `run:: true` in the note body. Numbers, units, and yes/no words work the same way as frontmatter (`run:: 30 min`, `steps:: 1,000`). The value is the rest of the line, up to the next field.
+- **Task checkboxes.** `- [x] run` counts as done for the habit `run`. `- [ ] run` does not count (it is not a miss and it is not added to a number). `x` and `X` are the only checked marks. A task whose whole text is struck through (`- [x] ~~walk~~`) does not count. Trailing punctuation is ignored (`- [x] run.`), and a task that is only a wikilink uses the note name (`- [x] [[Run]]` is `run`).
+- **Inline fields.** `habit:: 30` or `run:: true` in the note body. Numbers, units, and yes/no words work the same way as frontmatter (`run:: 30 min`, `steps:: 1,000`). An unbracketed field is one per line, and the key is everything before `::`, the same way Dataview reads a full-line field: `morning run:: 5` is the habit `morning run`, not `run`. A field in the middle of a sentence, or a key with spaces, uses brackets: `(run:: 5)` or `[morning run:: 5]`.
 - **Tags.** `#habit/run` in a daily note counts as done for `run`. A tag on its own, such as `#run`, does not, unless you map it.
 
 Each source is off until you turn it on, so an existing vault does not change. The habit name matches the task text, the inline key, or the name after `#habit/`, ignoring case. To use a different label, add a mapping, one per line:
@@ -113,7 +113,8 @@ The command **Insert heatmap block** adds a starter block. The command **Upgrade
 ## Known limits
 
 - Task checkboxes, inline fields, and tags are off until you turn them on. An unchecked task never counts as done.
-- Inline fields inside a fenced code block are ignored. A yes/no word has to be the whole value, or the first word of it (`run:: true`, or `run:: true today`).
+- Fenced code is ignored, including when the fence is inside a blockquote. An indented code block (4 spaces or a tab, and not a nested list item) is ignored. Text inside an HTML comment is ignored.
+- A yes/no inline value has to be the whole value, or the first word of it (`run:: true`, or `run:: true today`).
 - The 7-day offline period uses your device clock; setting the clock back can extend it.
 
 ## Development
