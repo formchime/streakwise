@@ -10,6 +10,7 @@ import { DailyNoteIndex, isInDailyFolder, resolveDailySource } from './obsidian/
 import { sanitizeSettings } from './core/settingsSanitize';
 import { discoverProperties } from './core/discover';
 import { HabitPickerModal } from './ui/modals';
+import { registerUpgradeCommand, openPluginSettings } from './commands/upgrade';
 
 export const BLOCK_LANGUAGE = 'streakwise';
 
@@ -26,6 +27,7 @@ export default class StreakwisePlugin extends Plugin {
 	readonly blocks = new Set<HeatmapBlock>();
 	/** One shared scan of daily notes for all blocks. */
 	dailyIndex!: DailyNoteIndex;
+	settingTab!: StreakwiseSettingTab;
 
 	async onload() {
 		await this.loadSettings();
@@ -82,7 +84,10 @@ export default class StreakwisePlugin extends Plugin {
 			},
 		});
 
-		this.addSettingTab(new StreakwiseSettingTab(this.app, this));
+		this.settingTab = new StreakwiseSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
+		// Hidden when Pro is already on, or in a build that cannot check out. Opens settings only.
+		registerUpgradeCommand(this);
 
 		// Background license re-check only when a key exists; never blocks startup.
 		// S-33: also record lastSeen on load and hourly (forward-only), and re-check when due or the clock went back.
@@ -94,12 +99,13 @@ export default class StreakwisePlugin extends Plugin {
 		}
 	}
 
-	/** Open this plugin's tab in Obsidian settings (empty-state button). */
-	openSettings() {
-		const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-		if (!setting) return;
-		setting.open();
-		setting.openTabById(this.manifest.id);
+	onunload() {
+		this.settingTab?.cancelScrollToPro();
+	}
+
+	/** Open this plugin's settings tab. scrollToPro moves the Pro section into view. No network and no browser. */
+	openSettings(opts?: { scrollToPro?: boolean }) {
+		openPluginSettings(this.app, this.manifest.id, opts?.scrollToPro === true, () => { this.settingTab?.scheduleScrollToPro(); });
 	}
 
 	/** Re-render visible blocks, e.g. after settings change (the folder/format may differ). */

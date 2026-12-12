@@ -61,7 +61,7 @@ Values:
 
 Only notes **inside the daily-notes folder or its subfolders** are counted. A note matches if its path relative to that folder (for formats like `YYYY/MM/YYYY-MM-DD`) or its file name (for notes archived in subfolders, e.g. `Daily/2026/2026-10-17.md`) matches the date format. Notes outside the folder (e.g. `Archive/2026-10-17.md` when the folder is `Daily`) are ignored. If no daily notes are found, the note shows one hint card with the folder and format it looked for and a button that opens Streakwise settings. If two notes still map to the same day (e.g. format `YYYY-M-D` with both `2026-10-7.md` and `2026-10-07.md`), the one with the **shortest path** is used (ties: alphabetical), and blocks whose date range includes that day show which note was ignored.
 
-The command **Insert heatmap block** adds a starter block.
+The command **Insert heatmap block** adds a starter block. The command **Upgrade to Pro or enter license key** opens settings on the Pro license section; it is hidden when Pro is already active.
 
 ## Payment disclosure
 
