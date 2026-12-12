@@ -243,6 +243,78 @@ test('a 4-space fence under a checked task hides its contents', () => {
 	assert.deepEqual(parsed.inline, []);
 });
 
+test('an unclosed fence under a bullet ends at the next list item', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'    ```',
+		'    - [x] walk',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+});
+
+test('an unclosed fence under an ordered item ends at the next item', () => {
+	const parsed = parseBodyHabits([
+		'1. item',
+		'   ```',
+		'   walk',
+		'2. [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+});
+
+test('a blank line does not end an unclosed fence inside a list item', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'    ```',
+		'    code',
+		'',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+});
+
+test('an unclosed fence inside a blockquoted list item ends with the item', () => {
+	const parsed = parseBodyHabits([
+		'> - item',
+		'>   ```',
+		'>   walk',
+		'> - [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+});
+
+test('an unclosed fence inside a list item ends at the following paragraph', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'    ```',
+		'    walk',
+		'text',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a top-level unclosed fence runs to the end of the note', () => {
+	const open = parseBodyHabits([
+		'```',
+		'- [x] run',
+		'run:: 3',
+	].join('\n'));
+	assert.deepEqual(open.checked, []);
+	assert.deepEqual(open.inline, []);
+
+	const closed = parseBodyHabits([
+		'- item',
+		'    ```',
+		'    - [x] walk',
+		'    ```',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(closed.checked, ['run']);
+});
+
 test('a code fence inside a blockquote is still a fence', () => {
 	const parsed = parseBodyHabits([
 		'> ```',

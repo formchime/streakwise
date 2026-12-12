@@ -188,6 +188,8 @@ export function parseBodyHabits(markdown: string): ParsedBody {
 	const lines = text.split(/\r?\n/);
 	const start = skipFrontmatter(lines);
 	let fence: '`' | '~' | null = null;
+	/** Content column of the list item that opened `fence`, or null when the fence is top-level. */
+	let fenceContentCol: number | null = null;
 	let inComment = false;
 	const listStack: ListFrame[] = [];
 	const checked: string[] = [];
@@ -196,10 +198,26 @@ export function parseBodyHabits(markdown: string): ParsedBody {
 		const masked = maskComments(lines[i] ?? '', inComment);
 		inComment = masked.inComment;
 		const content = stripBlockquotes(masked.text);
+		// A fence opened in a list item ends when that item ends: the next non-blank line
+		// indented less than the item's content column. A top-level fence runs to the end of the note.
+		if (fence !== null && fenceContentCol !== null && content.trim() !== '') {
+			const { col } = splitIndent(content);
+			if (col < fenceContentCol) {
+				fence = null;
+				fenceContentCol = null;
+			}
+		}
 		const marker = fenceChar(content, listStack);
 		if (marker) {
-			if (fence === null) fence = marker;
-			else if (fence === marker) fence = null;
+			if (fence === null) {
+				fence = marker;
+				const contentCol = listStack.length > 0 ? (listStack[listStack.length - 1]?.contentCol ?? 0) : 0;
+				const { col } = splitIndent(content);
+				fenceContentCol = listStack.length > 0 && col >= contentCol ? contentCol : null;
+			} else if (fence === marker) {
+				fence = null;
+				fenceContentCol = null;
+			}
 			continue;
 		}
 		if (fence || content.trim() === '') continue;
