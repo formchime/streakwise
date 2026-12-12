@@ -184,6 +184,65 @@ test('HTML comments are skipped, including multi-line comments', () => {
 	assert.deepEqual(parsed.inline, [{ key: 'keep', value: 1 }]);
 });
 
+test('a fence indented under a list item is a code block', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'    ```',
+		'    - [x] walk',
+		'    ```',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, []);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a tab-indented fence under a checked task hides its contents', () => {
+	const parsed = parseBodyHabits([
+		'- [x] run',
+		'\t```',
+		'\t- [x] walk',
+		'\trun:: 3',
+		'\t```',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a tilde fence indented under a list item is a code block', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'    ~~~',
+		'    - [x] walk',
+		'    walk:: 1',
+		'    ~~~',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, []);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a fence under a nested list item is a code block', () => {
+	const parsed = parseBodyHabits([
+		'- item',
+		'  - sub',
+		'      ```',
+		'      - [x] walk',
+		'      ```',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, []);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a 4-space fence under a checked task hides its contents', () => {
+	const parsed = parseBodyHabits([
+		'- [x] run',
+		'    ```',
+		'    - [x] walk',
+		'    run:: 3',
+		'    ```',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	assert.deepEqual(parsed.inline, []);
+});
+
 test('a code fence inside a blockquote is still a fence', () => {
 	const parsed = parseBodyHabits([
 		'> ```',

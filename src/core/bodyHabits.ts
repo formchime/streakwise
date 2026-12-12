@@ -15,7 +15,6 @@ export interface ParsedBody {
 }
 
 const TASK_RE = /^(?:[ \t]*>)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([^\]]*)\][ \t]*(.*)$/;
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
 const WRAPPED_RE = /\[([^[\]\n]+?)::[ \t]*([^\]\n]*)\]|\(([^()\n]+?)::[ \t]*([^)\n]*)\)/g;
 /** Dataview full-line key: words, digits, and spaces. `morning run:: 5` is the key "morning run". */
 const UNBRACKETED_KEY = /^[\p{L}\p{N}_./-]+(?:[ \t]+[\p{L}\p{N}_./-]+)*$/u;
@@ -88,8 +87,16 @@ function stripBlockquotes(line: string): string {
 	return s;
 }
 
-function fenceChar(line: string): '`' | '~' | null {
-	const ch = FENCE_RE.exec(line)?.[1]?.[0];
+/**
+ * A fence may be indented up to 3 columns. Outside a list that is 3 spaces from the start of the line.
+ * Inside a list item the 3 columns are measured from that item's content column, same as indented code.
+ */
+function fenceChar(line: string, stack: readonly ListFrame[]): '`' | '~' | null {
+	const { col, rest } = splitIndent(line);
+	const contentCol = stack.length > 0 ? (stack[stack.length - 1]?.contentCol ?? 0) : 0;
+	const base = col >= contentCol ? contentCol : 0;
+	if (col - base > 3) return null;
+	const ch = /^(`{3,}|~{3,})/.exec(rest)?.[1]?.[0];
 	return ch === '`' || ch === '~' ? ch : null;
 }
 
@@ -189,7 +196,7 @@ export function parseBodyHabits(markdown: string): ParsedBody {
 		const masked = maskComments(lines[i] ?? '', inComment);
 		inComment = masked.inComment;
 		const content = stripBlockquotes(masked.text);
-		const marker = fenceChar(content);
+		const marker = fenceChar(content, listStack);
 		if (marker) {
 			if (fence === null) fence = marker;
 			else if (fence === marker) fence = null;
