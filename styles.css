@@ -204,3 +204,6 @@ button.sw-chip:hover { border-color: var(--interactive-accent); }
 .theme-dark .sw-consent-hint.sw-consent-hint-error { color: color-mix(in srgb, var(--text-error) 85%, white); }
 .sw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .sw-consent input[type="checkbox"]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+
+/* Habit mapping list in settings. */
+.sw-mappings textarea { width: 100%; min-height: 7em; font-family: var(--font-monospace); }

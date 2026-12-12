@@ -1,5 +1,5 @@
 /**
- * Turns a frontmatter value into a number for the heatmap.
+ * Turns a habit value (frontmatter property or inline field) into a number for the heatmap.
  *   true / "yes" / "done" / "✅"  -> 1
  *   false / "no" / "" / null      -> 0
  *   12, "12", "1.5h", "30 min"    -> the leading number ("-5" stays negative = not done)

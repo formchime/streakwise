@@ -1,8 +1,8 @@
 import { App, TFile, TFolder } from 'obsidian';
 import { parseStrictDate } from './time';
 import { DayKey } from '../core/dates';
-import { readHabit } from '../core/values';
 import { parseDailyNoteDate } from '../core/noteDates';
+import { parseBodyHabits } from '../core/bodyHabits';
 import { DailyEntry, DedupedEntries, dedupeByDay, matchDailyNote } from '../core/dailyEntries';
 
 export interface DailySource {
@@ -58,8 +58,19 @@ export function dailyNoteDate(path: string, source: DailySource): DayKey | null 
  * One vault scan shared by every heatmap block (S-10). Invalidated by the plugin on
  * metadata change, create, delete and rename events, and when settings change.
  */
+interface BodyCache {
+	mtime: number;
+	checked: string[];
+	inline: { key: string; value: number }[];
+}
+
 export class DailyNoteIndex {
 	private cached: { key: string; result: DedupedEntries } | null = null;
+	/** Parsed task text and inline fields, keyed by path. Tags stay on the metadata cache. */
+	private bodyByPath = new Map<string, BodyCache>();
+	/** Bumped when a file changes so an in-flight read cannot write stale text back. */
+	private bodyEpoch = new Map<string, number>();
+	private hydrating: { key: string; promise: Promise<void> } | null = null;
 
 	constructor(private readonly app: App) {}
 
@@ -67,18 +78,106 @@ export class DailyNoteIndex {
 		this.cached = null;
 	}
 
+	/** Drop a cached body so the next render reads the file again. */
+	forget(path: string) {
+		this.bodyEpoch.set(path, (this.bodyEpoch.get(path) ?? 0) + 1);
+		this.bodyByPath.delete(path);
+		this.cached = null;
+	}
+
+	/** True when every current daily note already has a body parse for its mtime. */
+	bodiesReady(source: DailySource): boolean {
+		for (const file of this.dailyFiles(source)) {
+			const prev = this.bodyByPath.get(file.path);
+			if (!prev || prev.mtime !== file.stat.mtime) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Read note bodies for checked tasks and inline fields.
+	 * Tags are not read here; they come from the metadata cache in {@link get}.
+	 * A failed read is cached as empty so a missing file does not retry on every render.
+	 */
+	hydrate(source: DailySource): Promise<void> {
+		const key = `${source.folder}\n${source.format}`;
+		if (this.hydrating?.key === key) return this.hydrating.promise;
+		const promise = this.hydrateNow(source).finally(() => {
+			if (this.hydrating?.promise === promise) this.hydrating = null;
+		});
+		this.hydrating = { key, promise };
+		return promise;
+	}
+
 	get(source: DailySource): DedupedEntries {
 		const key = `${source.folder}\n${source.format}`;
 		if (this.cached?.key === key) return this.cached.result;
 		const entries: DailyEntry[] = [];
-		for (const file of markdownFilesIn(this.app, source.folder)) {
+		for (const file of this.dailyFiles(source)) {
 			const day = dailyNoteDate(file.path, source);
 			if (!day) continue;
-			entries.push({ path: file.path, day, frontmatter: this.app.metadataCache.getFileCache(file)?.frontmatter });
+			const cache = this.app.metadataCache.getFileCache(file);
+			const body = this.bodyByPath.get(file.path);
+			const fresh = body && body.mtime === file.stat.mtime ? body : undefined;
+			const tags = cache?.tags?.map((t) => t.tag).filter((t) => t.length > 0);
+			entries.push({
+				path: file.path,
+				day,
+				frontmatter: cache?.frontmatter,
+				tags: tags?.length ? tags : undefined,
+				checkedTasks: fresh?.checked,
+				inlineFields: fresh?.inline,
+			});
 		}
 		const result = dedupeByDay(entries);
 		this.cached = { key, result };
 		return result;
+	}
+
+	private dailyFiles(source: DailySource): TFile[] {
+		const out: TFile[] = [];
+		for (const file of markdownFilesIn(this.app, source.folder)) {
+			if (dailyNoteDate(file.path, source)) out.push(file);
+		}
+		return out;
+	}
+
+	private async hydrateNow(source: DailySource): Promise<void> {
+		const files = this.dailyFiles(source);
+		const seen = new Set<string>();
+		const pending: TFile[] = [];
+		for (const file of files) {
+			seen.add(file.path);
+			const prev = this.bodyByPath.get(file.path);
+			if (prev && prev.mtime === file.stat.mtime) continue;
+			pending.push(file);
+		}
+		let changed = false;
+		for (const path of this.bodyByPath.keys()) {
+			if (!seen.has(path)) {
+				this.bodyByPath.delete(path);
+				changed = true;
+			}
+		}
+		const batch = 32;
+		for (let i = 0; i < pending.length; i += batch) {
+			const slice = pending.slice(i, i + batch);
+			await Promise.all(slice.map(async (file) => {
+				const epoch = this.bodyEpoch.get(file.path) ?? 0;
+				try {
+					const text = await this.app.vault.cachedRead(file);
+					if ((this.bodyEpoch.get(file.path) ?? 0) !== epoch) return;
+					const parsed = parseBodyHabits(text);
+					this.bodyByPath.set(file.path, { mtime: file.stat.mtime, checked: parsed.checked, inline: parsed.inline });
+					changed = true;
+				} catch {
+					if ((this.bodyEpoch.get(file.path) ?? 0) !== epoch) return;
+					this.bodyByPath.set(file.path, { mtime: file.stat.mtime, checked: [], inline: [] });
+					changed = true;
+				}
+			}));
+		}
+		if (changed) this.cached = null;
 	}
 }
 
@@ -102,15 +201,3 @@ export function markdownFilesIn(app: App, folder: string): TFile[] {
 }
 
 export { isInDailyFolder } from '../core/dailyEntries';
-
-/** habit -> (day -> value) */
-export function habitValues(index: DedupedEntries, habits: string[]): Map<string, Map<DayKey, number>> {
-	const data = new Map<string, Map<DayKey, number>>(habits.map((h) => [h, new Map()]));
-	for (const [day, entry] of index.byDay) {
-		for (const habit of habits) {
-			const v = readHabit(entry.frontmatter, habit);
-			if (v !== null) data.get(habit)?.set(day, v);
-		}
-	}
-	return data;
-}

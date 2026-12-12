@@ -1,10 +1,10 @@
 {
 	"id": "streakwise",
 	"name": "Streakwise",
-	"version": "0.3.2",
+	"version": "0.4.0",
 	"minAppVersion": "1.5.0",
-	"description": "Turn habit properties in your daily notes into a yearly heatmap with streaks. Optional Pro upgrade.",
-	"author": "Smallbench Labs",
-	"authorUrl": "https://github.com/smallbench-labs",
+	"description": "Turn habits in your daily notes into a yearly heatmap with streaks. Optional Pro upgrade.",
+	"author": "FormChime",
+	"authorUrl": "https://github.com/formchime/streakwise",
 	"isDesktopOnly": false
 }

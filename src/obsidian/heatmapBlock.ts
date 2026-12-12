@@ -5,7 +5,8 @@ import type StreakwisePlugin from '../main';
 import { applyFreeLimits, parseBlockConfig } from '../core/blockConfig';
 import { buildHeatmapModel } from '../core/heatmapModel';
 import { DedupedEntries, duplicatesInRange } from '../core/dailyEntries';
-import { DailySource, habitValues, resolveDailySource } from './dataSource';
+import { DailySource, resolveDailySource } from './dataSource';
+import { habitValues } from '../core/habitSources';
 import { formatDailyNoteName } from '../core/noteDates';
 import { fitToContent, renderExportSvg, renderGridSvg, renderLegendSwatches, renderMarkSwatch, renderWeekdayAxis } from './renderSvg';
 import type { HeatmapModel } from '../core/heatmapModel';
@@ -28,6 +29,8 @@ export const PRO_SUMMARY = 'Pro adds flexible streaks (a weekly goal, weekdays o
  */
 export class HeatmapBlock extends MarkdownRenderChild {
 	private exportInput: { model: HeatmapModel; palette: Palette; title: string; view: string; today: string } | null = null;
+	/** Drops a render that finished after a newer one started. */
+	private renderGeneration = 0;
 
 	constructor(containerEl: HTMLElement, private readonly source: string, private readonly plugin: StreakwisePlugin, private readonly ctx: MarkdownPostProcessorContext | null = null) {
 		super(containerEl);
@@ -43,9 +46,26 @@ export class HeatmapBlock extends MarkdownRenderChild {
 	}
 
 	render() {
+		const generation = ++this.renderGeneration;
+		const s = this.plugin.settings;
+		// Task text and inline fields live in the note body. Wait for that read so the first paint is complete.
+		// Tags come from the metadata cache and do not need a file read.
+		if (s.sourceCheckboxes || s.sourceInlineFields) {
+			const source = resolveDailySource(this.plugin.app, s);
+			if (!this.plugin.dailyIndex.bodiesReady(source)) {
+				void this.plugin.dailyIndex.hydrate(source).then(() => { this.paint(generation); }, () => { this.paint(generation); });
+				return;
+			}
+		}
+		this.paint(generation);
+	}
+
+	private paint(generation: number) {
+		if (generation !== this.renderGeneration) return;
 		try {
 			this.renderUnsafe();
 		} catch (e) {
+			if (generation !== this.renderGeneration) return;
 			// S-25: never leave a blank block; say why.
 			this.containerEl.empty();
 			this.containerEl.createDiv({ cls: 'sw-message sw-error', text: `Streakwise: could not render this block (${e instanceof Error ? e.message : String(e)})` });
@@ -74,7 +94,12 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		const { config, locked, lockedRule } = applyFreeLimits(parsed, isPro);
 		const today = todayKey();
 		const weekStart = config.weekStart ?? s.weekStart;
-		const data = habitValues(index, config.habits);
+		const data = habitValues(index, config.habits, {
+			sourceCheckboxes: s.sourceCheckboxes,
+			sourceInlineFields: s.sourceInlineFields,
+			sourceTags: s.sourceTags,
+			habitMappingText: s.habitMappingText ?? '',
+		});
 		const model = buildHeatmapModel({
 			view: config.view,
 			anchor: config.anchor ?? today,

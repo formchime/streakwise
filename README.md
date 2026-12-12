@@ -4,7 +4,7 @@
 
 *Streakwise 0.3.0 (free), rendered in Obsidian with demo data.*
 
-Turn the habit properties already in your daily notes, like `exercise: 30 min` or `reading: true`, into a yearly heatmap with your current streak, with no new note format to learn. **Free:** a yearly heatmap and daily streak for one habit per block, this week at a glance, property suggestions from your notes, and click a day to open its note; it works offline. **Pro** (US$12 once, plus tax where applicable; no subscription) adds flexible streaks (weekly goal, weekdays only or rest days, freezes, minimum amount), month, week, quarter and year-to-date views, several habits in one block, and PNG export.
+Turn the habits already in your daily notes into a yearly heatmap with your current streak, with no new note format to learn. A habit can be a frontmatter property (`exercise: 30 min`, `reading: true`), and, when you turn the source on, a checked task (`- [x] run`), an inline field (`run:: true`, `habit:: 30`), or a tag (`#habit/run`). **Free:** a yearly heatmap and daily streak for one habit per block, this week at a glance, property suggestions from your notes, those extra sources, and click a day to open its note; it works offline. **Pro** (US$12 once, plus tax where applicable; no subscription) adds flexible streaks (weekly goal, weekdays only or rest days, freezes, minimum amount), month, week, quarter and year-to-date views, several habits in one block, and PNG export.
 
 **[Product page and screenshots](https://formchime.com/streakwise/)** · **[Buy Streakwise Pro – US$12 once](https://formchime.com/streakwise/#pro)** · Install free: Settings → Community plugins → Browse → "Streakwise"
 
@@ -13,6 +13,7 @@ Turn the habit properties already in your daily notes, like `exercise: 30 min` o
 ## Features
 
 - Yearly heatmap of one habit per block, with current streak, longest streak and days done.
+- Optional habit sources, off until you turn them on: checked tasks, inline fields (`key:: value`), and `#habit/name` tags. Frontmatter is always read. The same habit on the same day counts once.
 - Several blocks in one note, each with its own habit and colours.
 - Follows your theme: the default "Accent" colours use your theme's accent colour; 4 fixed palettes (green, blue, purple, orange) are also available. Higher values get darker in light themes and brighter in dark themes, so levels can be read by lightness, not hue alone.
 - Works in narrow panes: the grid scrolls to today, and the title and streak line wrap.
@@ -43,7 +44,7 @@ view: year
 
 | Option | Values | Default |
 |---|---|---|
-| `habits` | one frontmatter property (case-insensitive); several, comma-separated: Pro | default habit from settings |
+| `habits` | one habit name (case-insensitive); several, comma-separated: Pro | default habit from settings |
 | `view` | `year` (`ytd`, `quarter`, `month`, `week`: Pro) | `year` |
 | `date` / `year` | `YYYY-MM-DD` / `YYYY`, which year to show | today |
 | `colors` | `accent`, `green`, `blue`, `purple`, `orange` | from settings (`accent`) |
@@ -56,6 +57,22 @@ Values:
 - Numbers are amounts, also with units (`30 min`, `1.5h`). Zero or negative numbers (`-5`) count as not done.
 - Comma: a comma followed by exactly three digits is a thousands separator (`1,000` = 1000, `12,500 steps` = 12500); any other comma is a decimal comma (`1,5` = 1.5, `1,50` = 1.5, `1,0000` = 1). To avoid ambiguity, write decimals with a dot (`1.50`).
 - A missing daily note or property is shown faded as "no entry".
+
+**Other ways to record a habit.** Frontmatter is always read. In **Settings → Streakwise → Habit sources** you can also turn on:
+
+- **Task checkboxes.** `- [x] run` counts as done for the habit `run`. `- [ ] run` does not count (it is not a miss and it is not added to a number). `x` and `X` are the only checked marks. A task whose whole text is struck through (`- [x] ~~walk~~`) does not count. Trailing punctuation is ignored (`- [x] run.`), and a task that is only a wikilink uses the note name (`- [x] [[Run]]` is `run`).
+- **Inline fields.** `habit:: 30` or `run:: true` in the note body. Numbers, units, and yes/no words work the same way as frontmatter (`run:: 30 min`, `steps:: 1,000`). An unbracketed field is one per line, and the key is everything before `::`, the same way Dataview reads a full-line field: `morning run:: 5` is the habit `morning run`, not `run`. A field in the middle of a sentence, or a key with spaces, uses brackets: `(run:: 5)` or `[morning run:: 5]`.
+- **Tags.** `#habit/run` in a daily note counts as done for `run`. A tag on its own, such as `#run`, does not, unless you map it.
+
+Each source is off until you turn it on, so an existing vault does not change. The habit name matches the task text, the inline key, or the name after `#habit/`, ignoring case. To use a different label, add a mapping, one per line:
+
+```
+checkbox | morning run | run
+inline | distance | run
+tag | exercise | run
+```
+
+When the same habit is recorded in more than one place on the same day, it counts **once**. The first value wins: frontmatter, then an inline field, then a checked task, then a tag. A frontmatter `run: 30` plus `- [x] run` stays 30. These sources are part of the free plugin. They do not add views, extra habits per block, or PNG export.
 
 **Where daily notes are found:** Streakwise follows the folder and date format of the Periodic Notes plugin (daily notes) if enabled, otherwise the core Daily notes plugin, otherwise the folder/format in Streakwise settings. You can force the custom location in settings.
 
@@ -95,7 +112,9 @@ The command **Insert heatmap block** adds a starter block. The command **Upgrade
 
 ## Known limits
 
-- Only frontmatter properties are read (not task checkboxes in the note body).
+- Task checkboxes, inline fields, and tags are off until you turn them on. An unchecked task never counts as done.
+- Fenced code is ignored, including when the fence is inside a blockquote. An indented code block (4 spaces or a tab, and not a nested list item) is ignored. Text inside an HTML comment is ignored.
+- A yes/no inline value has to be the whole value, or the first word of it (`run:: true`, or `run:: true today`).
 - The 7-day offline period uses your device clock; setting the clock back can extend it.
 
 ## Development
@@ -112,7 +131,7 @@ npm run lint
 
 ## Support
 
-Bugs and questions: open an issue at https://github.com/smallbench-labs/streakwise/issues. Billing and refunds: support@formchime.com.
+Bugs and questions: open an issue at https://github.com/formchime/streakwise/issues. Billing and refunds: support@formchime.com.
 
 ## Clean-room statement
 
@@ -120,4 +139,4 @@ Written from scratch.
 
 ## License
 
-MIT © 2026 Smallbench Labs
+MIT © 2026 FormChime
