@@ -12,6 +12,7 @@ import { moreDays } from './core/plural';
 import { SourceSettings, resolveDailySource } from './obsidian/dataSource';
 import { renderLegendSwatches } from './obsidian/renderSvg';
 import { hasDeclarativeSettings } from './settingsCompat';
+import { createProScroll } from './ui/scrollToPro';
 
 export interface StreakwiseSettings extends SourceSettings {
 	defaultHabit: string;
@@ -80,6 +81,18 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
+	private readonly proScroll = createProScroll();
+
+	/** After the upgrade command (or the free hint) opens settings, scroll to the Pro section. */
+	scheduleScrollToPro() {
+		this.proScroll.schedule(() => this.containerEl);
+	}
+
+	/** Drop pending scroll retries when the tab hides or the plugin unloads. */
+	cancelScrollToPro() {
+		this.proScroll.cancel();
+	}
+
 	private buyVisible(): boolean {
 		return this.buyGate?.visible() ?? false;
 	}
@@ -119,6 +132,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 	}
 
 	hide(): void {
+		this.cancelScrollToPro();
 		// Next time the tab opens, check the region again.
 		this.buyGate?.reset();
 		this.legacyBuyEl = null;
@@ -165,7 +179,8 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 		for (const sec of this.sections()) {
-			new Setting(containerEl).setName(sec.heading).setHeading();
+			const heading = new Setting(containerEl).setName(sec.heading).setHeading();
+			if (sec.heading === 'Pro license' || sec.heading === 'Pro') heading.settingEl.addClass('sw-pro-section');
 			for (const r of sec.rows) {
 				const setting = new Setting(containerEl).setName(r.name);
 				if (r.desc !== undefined) setting.setDesc(r.desc);
