@@ -5,6 +5,12 @@ export interface DailyEntry {
 	path: string;
 	day: DayKey;
 	frontmatter: Record<string, unknown> | undefined;
+	/** Tags from the metadata cache, with or without a leading #. */
+	tags?: string[];
+	/** Trimmed text of checked tasks in the note body. Unchecked tasks are omitted. */
+	checkedTasks?: string[];
+	/** First parsed inline field for each key (`run:: 30`). */
+	inlineFields?: { key: string; value: number }[];
 }
 
 export interface DedupedEntries {

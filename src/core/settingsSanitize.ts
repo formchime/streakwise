@@ -1,8 +1,9 @@
 import { PALETTES, Palette } from './blockConfig';
 import { WeekStart } from './dates';
+import { HabitSourceSettings, sanitizeMappingText } from './habitSources';
 
 /** Plain (non-license) settings as stored in data.json. */
-export interface PlainSettings {
+export interface PlainSettings extends HabitSourceSettings {
 	sourceMode: 'auto' | 'custom';
 	customFolder: string;
 	customFormat: string;
@@ -15,6 +16,7 @@ export interface PlainSettings {
 }
 
 const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v : fallback);
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
 /**
  * S-25: data.json can be hand-edited or written by another version.
@@ -35,5 +37,12 @@ export function sanitizeSettings(raw: Record<string, unknown>, defaults: PlainSe
 		palette: (PALETTES as readonly string[]).includes(pal) ? pal as Palette : defaults.palette,
 		exportFolder: str(raw.exportFolder, defaults.exportFolder).trim() || defaults.exportFolder,
 		proHintDismissed: typeof raw.proHintDismissed === 'boolean' ? raw.proHintDismissed : defaults.proHintDismissed,
+		sourceCheckboxes: bool(raw.sourceCheckboxes, defaults.sourceCheckboxes),
+		sourceInlineFields: bool(raw.sourceInlineFields, defaults.sourceInlineFields),
+		sourceTags: bool(raw.sourceTags, defaults.sourceTags),
+		habitMappingText: sanitizeMappingText(
+			raw.habitMappingText !== undefined ? raw.habitMappingText : raw.habitMappings,
+			defaults.habitMappingText,
+		),
 	};
 }

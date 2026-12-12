@@ -13,8 +13,10 @@ import { SourceSettings, resolveDailySource } from './obsidian/dataSource';
 import { renderLegendSwatches } from './obsidian/renderSvg';
 import { hasDeclarativeSettings } from './settingsCompat';
 import { createProScroll } from './ui/scrollToPro';
+import { HabitSourceSettings, DEFAULT_HABIT_SOURCES } from './core/habitSources';
+import { habitSourceRows } from './ui/habitSourceSettings';
 
-export interface StreakwiseSettings extends SourceSettings {
+export interface StreakwiseSettings extends SourceSettings, HabitSourceSettings {
 	defaultHabit: string;
 	weekStart: WeekStart;
 	palette: Palette;
@@ -32,6 +34,10 @@ export const DEFAULT_SETTINGS: StreakwiseSettings = {
 	palette: 'accent',
 	exportFolder: 'Streakwise exports',
 	proHintDismissed: false,
+	sourceCheckboxes: DEFAULT_HABIT_SOURCES.sourceCheckboxes,
+	sourceInlineFields: DEFAULT_HABIT_SOURCES.sourceInlineFields,
+	sourceTags: DEFAULT_HABIT_SOURCES.sourceTags,
+	habitMappingText: '',
 	license: { ...EMPTY_LICENSE },
 };
 
@@ -196,7 +202,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 		const display: Row[] = [
 			{
 				name: 'Default habit',
-				desc: 'Frontmatter property used when a block has no "habits:" line.',
+				desc: 'Habit used when a block has no "habits:" line. It matches a frontmatter property, and a task, inline field, or tag when that source is on.',
 				render: (st) => { st.addText((t) => t.setPlaceholder('Exercise').setValue(s.defaultHabit)
 					.onChange((v) => { void this.applyChange((x) => { x.defaultHabit = v.trim(); }); })); },
 			},
@@ -262,6 +268,10 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 							.onChange((v) => { void this.applyChange((x) => { x.customFormat = v; }); })); },
 					},
 				],
+			},
+			{
+				heading: 'Habit sources',
+				rows: habitSourceRows(s, (change) => { void this.applyChange((x) => { change(x); }); }),
 			},
 			{ heading: 'Display', rows: display },
 			this.licenseSection(),

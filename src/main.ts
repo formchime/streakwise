@@ -37,11 +37,20 @@ export default class StreakwisePlugin extends Plugin {
 		const notesChanged = debounce(() => { this.dailyIndex.invalidate(); this.refreshBlocks(); }, 500, true);
 		// Only files inside the daily-notes folder matter; for rename, either the old or the new path.
 		const inFolder = (path: string) => isInDailyFolder(path, resolveDailySource(this.app, this.settings).folder);
-		const onFile = (file: TAbstractFile) => { if (inFolder(file.path)) notesChanged(); };
+		const onFile = (file: TAbstractFile) => {
+			if (!inFolder(file.path)) return;
+			this.dailyIndex.forget(file.path);
+			notesChanged();
+		};
 		this.registerEvent(this.app.metadataCache.on('changed', (file) => onFile(file)));
 		this.registerEvent(this.app.vault.on('create', onFile));
 		this.registerEvent(this.app.vault.on('delete', onFile));
-		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => { if (inFolder(file.path) || inFolder(oldPath)) notesChanged(); }));
+		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+			if (!inFolder(file.path) && !inFolder(oldPath)) return;
+			this.dailyIndex.forget(file.path);
+			this.dailyIndex.forget(oldPath);
+			notesChanged();
+		}));
 
 		// FREE_BUILD (v0.1.x): esbuild drops the license/HTTP code entirely; Pro never unlocks.
 		this.license = FREE_BUILD ? FREE_LICENSE : new LicenseManager(

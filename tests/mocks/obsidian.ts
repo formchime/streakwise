@@ -19,6 +19,7 @@ export class Setting {
 	setDesc() { return this; }
 	setHeading() { return this; }
 	addText(cb: (t: Chain) => void) { cb(chain()); return this; }
+	addTextArea(cb: (t: Chain) => void) { cb(chain()); return this; }
 	addDropdown(cb: (d: Chain) => void) { cb(chain()); return this; }
 	addButton(cb: (b: Chain) => void) {
 		const rec: { text: string; click?: () => unknown } = { text: '' };
