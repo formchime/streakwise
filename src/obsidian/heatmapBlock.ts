@@ -222,7 +222,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 				new FlexPreviewModal(plugin.app, {
 					habit: o.habit, values: o.values, today: o.today, weekStart: o.weekStart, current: o.rule, proSoon: o.proSoon,
 					onApply: o.isPro ? (rule) => { void this.applyRule(rule); } : null,
-					onLearnMore: () => plugin.openSettings(),
+					onLearnMore: () => plugin.openSettings({ scrollToPro: true }),
 				}).open();
 			}));
 		}
@@ -234,7 +234,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 				if (!o.canExport) i.setDisabled(true);
 				i.onClick(() => {
 					if (o.isPro) void this.exportPng();
-					else plugin.openSettings();
+					else plugin.openSettings({ scrollToPro: true });
 				});
 			});
 		}
@@ -265,7 +265,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		body.appendText(` (best ${unitCount(res.longest, res.unit)}). Counting every day, it is ${unitCount(classicCurrent, 'day')}.`);
 		const actions = card.createDiv({ cls: 'sw-pro-card-actions' });
 		const btn = actions.createEl('button', { cls: 'mod-cta', text: proSoon ? 'Open settings' : 'See Streakwise Pro' });
-		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings());
+		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings({ scrollToPro: true }));
 		actions.createSpan({ cls: 'sw-pro-card-note', text: proSoon ? 'Flexible streaks are coming to Pro.' : 'Calculated from your own notes. Nothing is sent anywhere.' });
 	}
 
@@ -279,7 +279,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		card.createDiv({ cls: 'sw-pro-card-body', text: PRO_SUMMARY });
 		const actions = card.createDiv({ cls: 'sw-pro-card-actions' });
 		const btn = actions.createEl('button', { cls: 'mod-cta', text: proSoon ? 'Open settings' : 'See Streakwise Pro' });
-		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings());
+		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings({ scrollToPro: true }));
 	}
 
 	/**

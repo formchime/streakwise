@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeNode, focused, resetFocus } from './mocks/fakeDom';
 import { ConsentState, openCheckoutIfConsented, PRIVACY_URL, TERMS_URL, CONSENT_HINT } from '../src/license/consent';
-import { buildConsentBlock } from '../src/license/consentUi';
+import { BUNDLE_MENTION, BUNDLE_URL, PAID_GUIDANCE, appendBundleMention, buildConsentBlock } from '../src/license/consentUi';
 
 function build() {
 	const parent = new FakeNode();
@@ -83,6 +83,38 @@ test('spec 2: clicking the label text toggles the checkbox (whole row is the hit
 	const { ui } = build();
 	ui.label.find((c) => c.hasClass('sw-consent-text'))!.click();
 	assert.equal(ui.box.checked, true);
+});
+
+test('paid guidance appears only after checkout opens, and is not repeated', () => {
+	const parent = new FakeNode();
+	let opened = false;
+	const ui = buildConsentBlock(parent as unknown as HTMLElement, new ConsentState(), () => opened, () => {}) as unknown as Record<string, FakeNode>;
+	ui.button.click();
+	assert.equal(ui.block.querySelector('.sw-paid-guidance'), null, 'unchecked Buy does not show the line');
+	ui.box.click();
+	ui.button.click();
+	assert.equal(ui.block.querySelector('.sw-paid-guidance'), null, 'checkout did not open');
+	opened = true;
+	ui.button.click();
+	assert.equal(ui.block.querySelector('.sw-paid-guidance')?.textContent, PAID_GUIDANCE);
+	ui.button.click();
+	assert.equal(ui.block.querySelectorAll('.sw-paid-guidance').length, 1);
+});
+
+test('bundle mention is one static link, opened like Terms and Privacy', () => {
+	const parent = new FakeNode();
+	const opened: string[] = [];
+	appendBundleMention(parent as unknown as HTMLElement, (u) => opened.push(u));
+	const a = parent.querySelector('a');
+	assert.ok(a);
+	assert.equal(a.textContent?.startsWith(BUNDLE_MENTION), true);
+	assert.match(a.textContent ?? '', /US\$39/);
+	assert.equal(a.getAttribute('href'), BUNDLE_URL);
+	assert.equal(a.getAttribute('target'), '_blank');
+	assert.equal(a.getAttribute('rel'), 'noopener');
+	a.click();
+	assert.deepEqual(opened, [BUNDLE_URL]);
+	assert.equal(BUNDLE_URL, 'https://formchime.com/obsidian-bundle/');
 });
 
 test('handler refuses without consent', () => {

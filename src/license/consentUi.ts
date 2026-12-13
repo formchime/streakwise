@@ -2,6 +2,23 @@ import { CONSENT_HINT, ConsentState, PRIVACY_URL, TERMS_URL } from './consent';
 
 let seq = 0;
 
+/** Static bundle sentence. Not loaded from the network. */
+export const BUNDLE_URL = 'https://formchime.com/obsidian-bundle/';
+export const BUNDLE_MENTION = 'Using more than one FormChime plugin? All four Pro licenses are US$39 once instead of US$55.';
+/** Shown under Buy only after checkout actually opens. Not saved. */
+export const PAID_GUIDANCE = 'Paid? Polar emails your license key. Paste it into License key below and press Activate. No email? Check spam or sign in at polar.sh/formchime/portal.';
+
+/**
+ * The bundle sentence as a link, using the same new-window path as Terms and Privacy.
+ * Returns the anchor so callers can place it at the end of the Pro row description.
+ */
+export function appendBundleMention(parent: HTMLElement, openUrl: (url: string) => void): HTMLElement {
+	const a = parent.createEl('a', { cls: 'sw-consent-link', text: BUNDLE_MENTION, attr: { href: BUNDLE_URL, target: '_blank', rel: 'noopener' } });
+	a.createSpan({ cls: 'sw-sr-only', text: ' (opens in new window)' });
+	a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openUrl(BUNDLE_URL); });
+	return a;
+}
+
 /**
  * Consent block under the "Get Streakwise Pro" description (UIUX spec):
  * checkbox row, then the Buy button, then the hint; left-aligned, no box.
@@ -65,7 +82,9 @@ export function buildConsentBlock(
 			hint.addClass('sw-consent-hint-error');
 			return;
 		}
-		buy();
+		if (buy()) {
+			if (!block.querySelector('.sw-paid-guidance')) block.createDiv({ cls: 'sw-paid-guidance', text: PAID_GUIDANCE });
+		}
 	});
 
 	return { box, button, hint, block, label, links };

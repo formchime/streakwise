@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- See Streakwise Pro, the flexible-streak preview, and Export as PNG (Pro) open settings on the Pro license section.
+- After Buy Pro opens checkout, the Pro row explains that Polar emails the license key and where to paste it. The note is not saved.
+- The Pro settings row mentions the four-plugin bundle (US$39) as plain text with a link to formchime.com. Nothing is loaded from the internet.
+
 ## 0.4.1
 
 - An unclosed fence inside a blockquote ends when the quote ends. A closing fence must be at least as long as the one that opened it. An unclosed HTML comment hides only the rest of its line.

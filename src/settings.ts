@@ -4,7 +4,7 @@ import { EMPTY_LICENSE, LicenseCache } from './license/types';
 import { CHECKOUT_URL, HttpGetJson } from './license/checkout';
 import { BuyGate } from './license/buyGate';
 import { ConsentState, openCheckoutIfConsented } from './license/consent';
-import { buildConsentBlock } from './license/consentUi';
+import { BUNDLE_MENTION, BUNDLE_URL, appendBundleMention, buildConsentBlock } from './license/consentUi';
 import { obsidianHttpGetJson } from './license/obsidianHttp';
 import { PALETTES, Palette } from './core/blockConfig';
 import { WeekStart } from './core/dates';
@@ -301,15 +301,28 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			const buyRows: Row[] = [];
 			if (needsBuy) {
 				// S-34: hidden until the region is known; shown if the request fails; hidden if blocked.
+				// The bundle sentence stays on this row so it hides with Buy (Pro already on, or region blocked).
+				const buyBase = 'Flexible streaks (weekly goal, weekdays only, rest days, freezes), month, week, quarter and YTD views, several habits per block, PNG export. '
+					+ 'US$12 once (plus tax), all future updates, 5 devices, 14-day refund; not available in Japan (see README).';
 				buyRows.push({
 					name: 'Get Streakwise Pro',
-					desc: 'Flexible streaks (weekly goal, weekdays only, rest days, freezes), month, week, quarter and YTD views, several habits per block, PNG export. '
-						+ 'US$12 once (plus tax), all future updates, 5 devices, 14-day refund; not available in Japan (see README).',
+					desc: `${buyBase} ${BUNDLE_MENTION} ${BUNDLE_URL}`,
 					visible: () => this.buyVisible(),
 					render: (st) => {
 						const consent = this.consent = new ConsentState();
 						const infoEl = (st as unknown as { infoEl?: HTMLElement }).infoEl ?? st.settingEl;
-						buildConsentBlock(infoEl, consent, () => this.openCheckout?.() ?? false, (u) => { window.open(u); });
+						const openUrl = (u: string) => { window.open(u); };
+						// setDesc already wrote the plain sentence. Replace that description so the sentence is one link.
+						const descEl = (st as unknown as { descEl?: HTMLElement }).descEl
+							?? infoEl.querySelector<HTMLElement>('.setting-item-description');
+						if (descEl) {
+							descEl.empty();
+							descEl.appendText(`${buyBase} `);
+							appendBundleMention(descEl, openUrl);
+						} else {
+							appendBundleMention(infoEl.createDiv({ cls: 'sw-bundle-mention' }), openUrl);
+						}
+						buildConsentBlock(infoEl, consent, () => this.openCheckout?.() ?? false, openUrl);
 						this.legacyBuyEl = st.settingEl;
 					},
 				});

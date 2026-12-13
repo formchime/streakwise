@@ -24,7 +24,7 @@ export class FakeNode {
 	hide() { this.hidden = true; }
 	show() { this.hidden = false; }
 	toggle(on: boolean) { this.hidden = !on; }
-	empty() { this.children = []; }
+	empty() { this.children = []; this.text = ''; }
 	createEl(tag: string, o: { cls?: string; text?: string; type?: string; attr?: Record<string, string> } = {}) {
 		const n = new FakeNode(tag);
 		if (o.cls) for (const c of o.cls.split(' ')) n.classes.add(c);
