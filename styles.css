@@ -197,6 +197,7 @@ button.sw-chip:hover { border-color: var(--interactive-accent); }
 .sw-buy-button { margin-top: 8px; }
 .sw-buy-button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .sw-consent-hint { margin-top: 6px; color: var(--text-muted); font-size: var(--font-ui-small); }
+.sw-paid-guidance { margin-top: 6px; color: var(--text-muted); font-size: var(--font-ui-small); }
 .sw-consent-hint.sw-consent-hint-error { color: var(--text-error); }
 /* Light theme: --text-error measures below 4.5:1 on the settings background; darken it. */
 .theme-light .sw-consent-hint.sw-consent-hint-error { color: color-mix(in srgb, var(--text-error) 80%, black); }

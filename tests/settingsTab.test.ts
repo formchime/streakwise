@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { Setting, setDeclarative, mockEnv } from 'obsidian';
 import { StreakwiseSettingTab } from '../src/settings';
 import { EMPTY_LICENSE } from '../src/license/types';
-import type { HttpGetJson } from '../src/license/checkout';
+import { CHECKOUT_URL, type HttpGetJson } from '../src/license/checkout';
+import { BUNDLE_MENTION, BUNDLE_URL, PAID_GUIDANCE } from '../src/license/consentUi';
 
 interface Def { name?: string; desc?: string; render?: (s: unknown) => void; visible?: () => boolean; type?: string; items?: Def[] }
 
@@ -232,6 +233,98 @@ test('consent: Buy handler refuses until the box is checked; state resets when s
 		drawDeclarative(tab);
 		assert.equal(t.consent!.isChecked, false, 'unchecked again after reopening');
 		assert.equal(t.openCheckout!(), false);
+	} finally {
+		(globalThis as { window?: unknown }).window = origOpen;
+	}
+});
+
+function buyDef(tab: StreakwiseSettingTab): Def {
+	const buy = proDefs(tab).find((d) => d.name === 'Get Streakwise Pro');
+	assert.ok(buy);
+	return buy;
+}
+
+test('bundle sentence is on the Get Pro row, and that row hides when Pro is on or the region is blocked', async () => {
+	setDeclarative(true);
+	const shown = deferred();
+	const showTab = makeTab(shown.get);
+	drawDeclarative(showTab);
+	assert.equal(buyDef(showTab).visible?.(), false, 'unknown: row hidden, bundle stays on it');
+	shown.resolve({ status: 200, json: { blocked: false } });
+	await tick();
+	const buy = buyDef(showTab);
+	assert.equal(buy.visible?.(), true);
+	assert.match(buy.desc ?? '', /US\$39/);
+	assert.match(buy.desc ?? '', /obsidian-bundle/);
+	assert.ok((buy.desc ?? '').includes(BUNDLE_MENTION));
+	for (const row of proDefs(showTab)) {
+		if (row.name === 'Get Streakwise Pro') continue;
+		assert.equal(row.desc?.includes('obsidian-bundle') ?? false, false);
+		assert.equal(row.desc?.includes('US$39') ?? false, false);
+	}
+
+	for (const [label, settle] of [
+		['hide', (d: ReturnType<typeof deferred>) => d.resolve({ status: 200, json: { blocked: true } })],
+		['error', (d: ReturnType<typeof deferred>) => d.reject(new Error('offline'))],
+	] as const) {
+		const d = deferred();
+		const tab = makeTab(d.get);
+		drawDeclarative(tab);
+		settle(d);
+		await tick();
+		assert.equal(buyDef(tab).visible?.(), false, label);
+	}
+
+	const pro = makeTab(async () => ({ status: 200, json: { blocked: false } }), true);
+	const defs = proDefs(pro);
+	assert.equal(defs.find((d) => d.name === 'Get Streakwise Pro'), undefined);
+	for (const row of defs) {
+		assert.equal(row.desc?.includes('obsidian-bundle') ?? false, false);
+		assert.equal(row.desc?.includes('US$39') ?? false, false);
+	}
+});
+
+test('Buy shows the paid line only after checkout opens; the bundle link uses the same open path', async () => {
+	setDeclarative(true);
+	const opened: string[] = [];
+	const origOpen = (globalThis as { window?: unknown }).window;
+	(globalThis as { window?: unknown }).window = { open: (u: string) => { opened.push(u); }, setTimeout: () => 0, clearTimeout: () => {} };
+	try {
+		const tab = makeTab(async () => ({ status: 200, json: { blocked: false } }));
+		let saves = 0;
+		(tab as unknown as { plugin: { saveSettings: () => Promise<void> } }).plugin.saveSettings = async () => { saves++; };
+		const buy = buyDef(tab);
+		const setting = new Setting();
+		setting.setDesc(buy.desc);
+		buy.render?.(setting);
+		const anchor = setting.descEl?.querySelector('a');
+		assert.ok(anchor);
+		assert.equal(anchor.getAttribute('href'), BUNDLE_URL);
+		assert.equal(anchor.getAttribute('target'), '_blank');
+		assert.equal(anchor.getAttribute('rel'), 'noopener');
+		assert.match(anchor.textContent ?? '', /US\$39/);
+		assert.equal((setting.descEl?.textContent ?? '').split('US$39').length - 1, 1);
+		assert.equal((setting.descEl?.textContent ?? '').includes('https://'), false);
+		anchor.click();
+		assert.deepEqual(opened, [BUNDLE_URL]);
+
+		const button = setting.infoEl.querySelector('.sw-buy-button');
+		assert.ok(button);
+		button.click();
+		assert.equal(setting.infoEl.querySelector('.sw-paid-guidance'), null);
+		assert.equal(opened.length, 1, 'unchecked Buy does not open checkout');
+
+		setting.infoEl.querySelector('input')?.click();
+		button.click();
+		assert.deepEqual(opened, [BUNDLE_URL, CHECKOUT_URL]);
+		assert.equal(setting.infoEl.querySelector('.sw-paid-guidance')?.textContent, PAID_GUIDANCE);
+		assert.equal(saves, 0, 'the paid line is not written to data.json');
+
+		tab.hide();
+		const again = new Setting();
+		buyDef(tab).render?.(again);
+		assert.equal(again.infoEl.querySelector('.sw-paid-guidance'), null, 'reopening settings clears the line');
+		assert.ok(again.infoEl.querySelector('a')?.getAttribute('href')?.includes('obsidian-bundle'));
 	} finally {
 		(globalThis as { window?: unknown }).window = origOpen;
 	}

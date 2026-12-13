@@ -12,11 +12,22 @@ export class Setting {
 	settingEl = new FakeEl();
 	controlEl = new FakeEl();
 	infoEl = new FakeEl();
+	/** Set by setDesc, matching Obsidian (the element is created lazily). */
+	descEl: FakeEl | null = null;
 	name = '';
+	desc = '';
 	buttons: Array<{ text: string; click?: () => unknown }> = [];
 	constructor(_el?: unknown) { Setting.created.push(this); }
 	setName(n: string) { this.name = n; return this; }
-	setDesc() { return this; }
+	setDesc(desc?: unknown) {
+		if (!this.descEl) this.descEl = new FakeEl();
+		if (typeof desc === 'string') {
+			this.desc = desc;
+			this.descEl.empty();
+			this.descEl.text = desc;
+		}
+		return this;
+	}
 	setHeading() { return this; }
 	addText(cb: (t: Chain) => void) { cb(chain()); return this; }
 	addTextArea(cb: (t: Chain) => void) { cb(chain()); return this; }
@@ -54,6 +65,58 @@ export function setDeclarative(on: boolean) {
 	}
 }
 setDeclarative(true);
+export class MarkdownRenderChild {
+	constructor(public containerEl: FakeEl) {}
+	registerDomEvent(el: { addEventListener(type: string, listener: (e: unknown) => void): void }, type: string, listener: (e: unknown) => void) {
+		el.addEventListener(type, listener);
+	}
+	register(_cb: () => void) {}
+}
+
+export class MenuItem {
+	title = '';
+	private click?: () => void;
+	setTitle(t: string) { this.title = t; return this; }
+	setIcon(_icon: string) { return this; }
+	setDisabled(_d: boolean) { return this; }
+	onClick(fn: () => void) { this.click = fn; return this; }
+	activate() { this.click?.(); }
+}
+
+export class Menu {
+	static opened: Menu[] = [];
+	items: MenuItem[] = [];
+	addItem(cb: (item: MenuItem) => void) {
+		const item = new MenuItem();
+		cb(item);
+		this.items.push(item);
+		return this;
+	}
+	addSeparator() { return this; }
+	showAtPosition(_pos: unknown) { Menu.opened.push(this); }
+	showAtMouseEvent(_evt: unknown) { Menu.opened.push(this); }
+}
+
+export class Modal {
+	contentEl = new FakeEl();
+	titleEl = { setText(_t: string) {} };
+	constructor(public app: unknown) {}
+	open() { (this as { onOpen?: () => void }).onOpen?.(); }
+	close() { (this as { onClose?: () => void }).onClose?.(); }
+}
+
+export class SuggestModal<T = unknown> extends Modal {
+	constructor(app: unknown) { super(app); void (null as unknown as T); }
+}
+
+export class Notice {
+	constructor(public message = '') {}
+}
+
+export const Keymap = { isModEvent: () => false };
+export const setIcon = () => {};
+export const normalizePath = (p: string) => p;
+
 export const moment = () => ({ isValid: () => true, format: () => '2026-10-21' });
 export const requestUrl = async () => ({ status: 200, json: null });
 export class App {}
