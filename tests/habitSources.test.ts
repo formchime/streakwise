@@ -296,6 +296,61 @@ test('an unclosed fence inside a list item ends at the following paragraph', () 
 	assert.deepEqual(parsed.inline, []);
 });
 
+test('an unclosed fence inside a blockquote ends when the blockquote ends', () => {
+	const parsed = parseBodyHabits([
+		'> ```',
+		'> - [x] walk',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+});
+
+test('a blockquote fence followed by an unquoted line ends the fence', () => {
+	const parsed = parseBodyHabits([
+		'> ```',
+		'> - [x] walk',
+		'outside',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	assert.deepEqual(parsed.inline, []);
+});
+
+test('a closing fence must be at least as long as the opening fence', () => {
+	const parsed = parseBodyHabits([
+		'````',
+		'- [x] walk',
+		'```',
+		'- [x] still inside',
+		'````',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	const tildes = parseBodyHabits([
+		'~~~~',
+		'- [x] walk',
+		'~~~',
+		'~~~~',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(tildes.checked, ['run']);
+});
+
+test('an unclosed HTML comment does not hide the rest of the note', () => {
+	const parsed = parseBodyHabits([
+		'<!--',
+		'- [x] run',
+		'run:: 4',
+	].join('\n'));
+	assert.deepEqual(parsed.checked, ['run']);
+	assert.deepEqual(parsed.inline, [{ key: 'run', value: 4 }]);
+	const sameLine = parseBodyHabits([
+		'<!-- - [x] walk',
+		'- [x] run',
+	].join('\n'));
+	assert.deepEqual(sameLine.checked, ['run']);
+});
+
 test('a top-level unclosed fence runs to the end of the note', () => {
 	const open = parseBodyHabits([
 		'```',
