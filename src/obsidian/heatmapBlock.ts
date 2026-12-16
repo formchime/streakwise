@@ -17,6 +17,7 @@ import { StreakRule, computeFlex, isClassicRule, ruleLabel, ruleLines, unitCount
 import { renderSummary } from '../ui/summary';
 import { FlexPreviewModal } from '../ui/modals';
 import { renderProHint, shouldShowProHint } from '../ui/proHint';
+import { renderStreakSaveHint, shouldShowStreakSave, streakSaveOffer } from '../ui/streakSaveHint';
 import { rewriteBlock } from './blockSource';
 import { openOrOfferDailyNote } from './dailyNote';
 
@@ -193,13 +194,34 @@ export class HeatmapBlock extends MarkdownRenderChild {
 				frozen.appendText('Freeze used');
 			}
 		}
-		// One quiet, dismissible line on what Pro adds; never in the free-only build, never next to a Pro card.
-		if (!FREE_BUILD && shouldShowProHint({ isPro, proSoon, dismissed: s.proHintDismissed, proCardShown: !!lockedRule, hasErrors: parsed.errors.length > 0 })) {
-			renderProHint(root, {
-				open: () => plugin.openSettings({ scrollToPro: true }),
-				dismiss: () => { void this.dismissProHint(); },
-			}, (el, name) => setIcon(el, name));
+		// Pro lines exist only in the sellable build; FREE_BUILD drops them from main.js entirely.
+		if (!FREE_BUILD) {
+			// A free daily streak that 2 freezes a month would have kept: say so once, in place of the general line.
+			const plainSingleHabit = single && !!first && !lockedRule && !parsed.errors.length && isClassicRule(config.rule);
+			const saveState = { isPro, proSoon, dismissed: s.streakSaveHintDismissed, plainSingleHabit };
+			// Only computed when the line could be shown at all.
+			const saveOffer = first && !isPro && !proSoon && !s.streakSaveHintDismissed && plainSingleHabit
+				? streakSaveOffer(data.get(first.habit) ?? new Map<string, number>(), today, weekStart)
+				: null;
+			if (shouldShowStreakSave(saveState, saveOffer)) {
+				renderStreakSaveHint(root, saveOffer, {
+					open: () => plugin.openSettings({ scrollToPro: true }),
+					dismiss: () => { void this.dismissStreakSaveHint(); },
+				}, (el, name) => setIcon(el, name));
+			// One quiet, dismissible line on what Pro adds; never next to a Pro card.
+			} else if (shouldShowProHint({ isPro, proSoon, dismissed: s.proHintDismissed, proCardShown: !!lockedRule, hasErrors: parsed.errors.length > 0 })) {
+				renderProHint(root, {
+					open: () => plugin.openSettings({ scrollToPro: true }),
+					dismiss: () => { void this.dismissProHint(); },
+				}, (el, name) => setIcon(el, name));
+			}
 		}
+	}
+
+	private async dismissStreakSaveHint() {
+		this.plugin.settings.streakSaveHintDismissed = true;
+		await this.plugin.saveSettings();
+		this.plugin.refreshBlocks();
 	}
 
 	private async dismissProHint() {
