@@ -22,6 +22,7 @@ export interface StreakwiseSettings extends SourceSettings, HabitSourceSettings 
 	palette: Palette;
 	exportFolder: string;
 	proHintDismissed: boolean;
+	streakSaveHintDismissed: boolean;
 	license: LicenseCache;
 }
 
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: StreakwiseSettings = {
 	palette: 'accent',
 	exportFolder: 'Streakwise exports',
 	proHintDismissed: false,
+	streakSaveHintDismissed: false,
 	sourceCheckboxes: DEFAULT_HABIT_SOURCES.sourceCheckboxes,
 	sourceInlineFields: DEFAULT_HABIT_SOURCES.sourceInlineFields,
 	sourceTags: DEFAULT_HABIT_SOURCES.sourceTags,

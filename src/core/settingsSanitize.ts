@@ -13,6 +13,8 @@ export interface PlainSettings extends HabitSourceSettings {
 	exportFolder: string;
 	/** The quiet Pro line under free heatmaps was closed (never shown again). */
 	proHintDismissed: boolean;
+	/** The streak-freeze tip under a reset free streak was closed (never shown again). Optional so older literals still type-check. */
+	streakSaveHintDismissed?: boolean;
 }
 
 const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v : fallback);
@@ -37,6 +39,10 @@ export function sanitizeSettings(raw: Record<string, unknown>, defaults: PlainSe
 		palette: (PALETTES as readonly string[]).includes(pal) ? pal as Palette : defaults.palette,
 		exportFolder: str(raw.exportFolder, defaults.exportFolder).trim() || defaults.exportFolder,
 		proHintDismissed: typeof raw.proHintDismissed === 'boolean' ? raw.proHintDismissed : defaults.proHintDismissed,
+		// Only present when the defaults carry it (the plugin's always do), so older callers see the same shape.
+		...(defaults.streakSaveHintDismissed !== undefined
+			? { streakSaveHintDismissed: typeof raw.streakSaveHintDismissed === 'boolean' ? raw.streakSaveHintDismissed : defaults.streakSaveHintDismissed }
+			: {}),
 		sourceCheckboxes: bool(raw.sourceCheckboxes, defaults.sourceCheckboxes),
 		sourceInlineFields: bool(raw.sourceInlineFields, defaults.sourceInlineFields),
 		sourceTags: bool(raw.sourceTags, defaults.sourceTags),

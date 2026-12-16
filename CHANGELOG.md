@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- When a missed day reset a free daily streak, and your own notes show that 2 freezes a month (a Pro rule) would have kept a streak at least 3 days longer, one line under that heatmap says so with See Streakwise Pro. It replaces the general Pro line there, has a close button, and never comes back once closed. Calculated on your device; nothing is sent.
+
 ## 0.4.2
 
 - See Streakwise Pro, the flexible-streak preview, and Export as PNG (Pro) open settings on the Pro license section.
