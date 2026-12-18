@@ -22,7 +22,7 @@ test('free bundle: no license key field, no activate button, no purchase link', 
 });
 
 test('free bundle: no export button or PNG folder setting', () => {
-	for (const s of ['Export PNG', 'Export as PNG', 'PNG export folder', 'more views, multiple habits', 'sw-pro-hint']) assert.ok(!code.includes(s), `free main.js contains "${s}"`);
+	for (const s of ['Export PNG', 'Export as PNG', 'PNG export folder', 'Pro: month view', 'sw-pro-hint', 'sw-view-chip', 'sw-milestone', '7-day streak', 'formchime.com/streakwise', 'obsidian-bundle', 'US$12', 'Product page']) assert.ok(!code.includes(s), `free main.js contains "${s}"`);
 });
 
 test('free license stand-in: Pro always locked', async () => {

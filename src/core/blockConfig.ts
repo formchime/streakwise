@@ -143,8 +143,10 @@ export function parseBlockConfig(source: string): BlockConfig {
 
 /**
  * Which requested features need Pro. Free = yearly view of a single habit with a classic daily streak.
- * A flexible streak rule is not "locked" like a view: the free block still draws, with a preview of the rule
- * computed from the user's own notes (`lockedRule`).
+ * `config` is what the free block should still draw (year view, one habit, classic rule).
+ * `locked` names a Pro view or several habits that were asked for and left out; the block shows a card
+ * for those and still draws `config`. A flexible streak rule is not replaced that way: the free block
+ * draws, with a preview of the rule computed from the user's own notes (`lockedRule`).
  */
 export function applyFreeLimits(cfg: BlockConfig, isPro: boolean): { config: BlockConfig; locked: string[]; lockedRule: StreakRule | null } {
 	if (isPro) return { config: cfg, locked: [], lockedRule: null };

@@ -1,5 +1,6 @@
 import { DayKey, WeekStart } from '../core/dates';
 import { CLASSIC_RULE, StreakRule, computeFlex, unitCount } from '../core/rules';
+import { PRODUCT_URL, appendExternalLink } from './proOffer';
 
 /**
  * 0.4.3: a Pro offer at the moment a free daily streak was lost.
@@ -54,7 +55,8 @@ export function streakSaveText(o: StreakSaveOffer): string {
 interface HintParent {
 	createDiv(o?: { cls?: string; text?: string; attr?: Record<string, string> }): HintParent;
 	createSpan(o?: { cls?: string; text?: string; attr?: Record<string, string> }): HintParent;
-	createEl(tag: 'button', o?: { cls?: string; text?: string; attr?: Record<string, string> }): HintParent;
+	createEl(tag: 'button' | 'a', o?: { cls?: string; text?: string; attr?: Record<string, string> }): HintParent;
+	appendText(t: string): void;
 	addEventListener(type: 'click', l: (e: { preventDefault(): void; stopPropagation(): void }) => void): void;
 }
 
@@ -62,13 +64,14 @@ interface HintParent {
 export function renderStreakSaveHint<T extends HintParent>(
 	parent: T,
 	offer: StreakSaveOffer,
-	actions: { open: () => void; dismiss: () => void },
+	actions: { open: () => void; openUrl: (url: string) => void; dismiss: () => void },
 	icon?: (el: T, name: string) => void,
 ): T {
 	const line = parent.createDiv({ cls: 'sw-pro-hint sw-streak-save' }) as T;
 	line.createSpan({ cls: 'sw-streak-save-text', text: streakSaveText(offer) });
 	const open = line.createEl('button', { cls: 'sw-pro-hint-link', text: 'See Streakwise Pro', attr: { type: 'button', 'aria-label': 'See Streakwise Pro. Opens Streakwise settings.' } }) as T;
 	open.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.open(); });
+	appendExternalLink(line, 'Product page', PRODUCT_URL, actions.openUrl);
 	const close = line.createEl('button', { cls: 'clickable-icon sw-pro-hint-close', attr: { type: 'button', 'aria-label': 'Hide this streak tip' } }) as T;
 	if (icon) icon(close, 'x');
 	close.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.dismiss(); });

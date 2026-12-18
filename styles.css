@@ -167,6 +167,18 @@ button.sw-chip:hover { border-color: var(--interactive-accent); }
 .sw-pro-card-body strong { color: var(--text-normal); }
 .sw-pro-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--size-4-2) var(--size-4-3); }
 .sw-pro-card-note { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.sw-pro-links { margin-top: var(--size-4-2); font-size: var(--font-ui-smaller); }
+.sw-milestone { flex-wrap: wrap; }
+.sw-view-chips { display: flex; flex-wrap: wrap; gap: var(--size-4-1); margin-top: var(--size-4-2); }
+button.sw-view-chip {
+	display: inline-flex; align-items: center; gap: 6px; height: auto; padding: 2px 8px;
+	border-radius: 999px; font-size: var(--font-ui-smaller); box-shadow: none; cursor: pointer;
+	border: 1px solid var(--background-modifier-border); background: var(--background-primary); color: var(--text-muted);
+}
+button.sw-view-chip:hover { border-color: var(--interactive-accent); color: var(--text-normal); }
+button.sw-view-chip[aria-pressed="true"] { background: var(--background-modifier-hover); color: var(--text-normal); }
+button.sw-view-chip[aria-expanded="true"] { border-color: var(--interactive-accent); color: var(--text-normal); }
+.sw-view-pro { color: var(--text-faint); font-size: var(--font-ui-smaller); }
 
 /* Dialogs */
 .sw-suggest-note { font-size: var(--font-ui-smaller); color: var(--text-muted); }

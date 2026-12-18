@@ -5,6 +5,7 @@ import { CHECKOUT_URL, HttpGetJson } from './license/checkout';
 import { BuyGate } from './license/buyGate';
 import { ConsentState, openCheckoutIfConsented } from './license/consent';
 import { BUNDLE_MENTION, BUNDLE_URL, appendBundleMention, buildConsentBlock } from './license/consentUi';
+import { PRODUCT_URL, appendExternalLink } from './ui/proOffer';
 import { obsidianHttpGetJson } from './license/obsidianHttp';
 import { PALETTES, Palette } from './core/blockConfig';
 import { WeekStart } from './core/dates';
@@ -23,6 +24,10 @@ export interface StreakwiseSettings extends SourceSettings, HabitSourceSettings 
 	exportFolder: string;
 	proHintDismissed: boolean;
 	streakSaveHintDismissed: boolean;
+	/** Highest closed streak milestone (7, 30, 100, 365). 0 when none has been closed. */
+	proMilestoneDismissed: number;
+	/** Day the milestone cooldown ends (YYYY-MM-DD), or empty. */
+	proMilestoneCooldownUntil: string;
 	license: LicenseCache;
 }
 
@@ -36,6 +41,8 @@ export const DEFAULT_SETTINGS: StreakwiseSettings = {
 	exportFolder: 'Streakwise exports',
 	proHintDismissed: false,
 	streakSaveHintDismissed: false,
+	proMilestoneDismissed: 0,
+	proMilestoneCooldownUntil: '',
 	sourceCheckboxes: DEFAULT_HABIT_SOURCES.sourceCheckboxes,
 	sourceInlineFields: DEFAULT_HABIT_SOURCES.sourceInlineFields,
 	sourceTags: DEFAULT_HABIT_SOURCES.sourceTags,
@@ -308,7 +315,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 					+ 'US$12 once (plus tax), all future updates, 5 devices, 14-day refund; not available in Japan (see README).';
 				buyRows.push({
 					name: 'Get Streakwise Pro',
-					desc: `${buyBase} ${BUNDLE_MENTION} ${BUNDLE_URL}`,
+					desc: `${buyBase} ${BUNDLE_MENTION} ${BUNDLE_URL} ${PRODUCT_URL}`,
 					visible: () => this.buyVisible(),
 					render: (st) => {
 						const consent = this.consent = new ConsentState();
@@ -321,8 +328,13 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 							descEl.empty();
 							descEl.appendText(`${buyBase} `);
 							appendBundleMention(descEl, openUrl);
+							descEl.appendText(' ');
+							appendExternalLink(descEl, 'Product page', PRODUCT_URL, openUrl);
 						} else {
-							appendBundleMention(infoEl.createDiv({ cls: 'sw-bundle-mention' }), openUrl);
+							const mention = infoEl.createDiv({ cls: 'sw-bundle-mention' });
+							appendBundleMention(mention, openUrl);
+							mention.appendText(' ');
+							appendExternalLink(mention, 'Product page', PRODUCT_URL, openUrl);
 						}
 						buildConsentBlock(infoEl, consent, () => this.openCheckout?.() ?? false, openUrl);
 						this.legacyBuyEl = st.settingEl;

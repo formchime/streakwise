@@ -26,7 +26,7 @@ test('pro hint: exact text, a real button with a label, and a labelled close but
 	const [link, close] = line.children as [FakeNode, FakeNode];
 	assert.equal(link.tag, 'button');
 	assert.equal(link.text, PRO_HINT_TEXT);
-	assert.equal(PRO_HINT_TEXT, 'Pro: more views, multiple habits, PNG export');
+	assert.equal(PRO_HINT_TEXT, 'Pro: month view, 2 freezes a month, PNG export');
 	assert.equal(link.getAttribute('type'), 'button');
 	assert.match(link.getAttribute('aria-label') ?? '', /Opens Streakwise settings/);
 	assert.equal(close.tag, 'button');

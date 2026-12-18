@@ -17,12 +17,23 @@ import { StreakRule, computeFlex, isClassicRule, ruleLabel, ruleLines, unitCount
 import { renderSummary } from '../ui/summary';
 import { FlexPreviewModal } from '../ui/modals';
 import { renderProHint, shouldShowProHint } from '../ui/proHint';
+import {
+	appendProPageLinks,
+	lockedCardCopy,
+	milestoneCooldownUntil,
+	milestoneReached,
+	renderMilestoneHint,
+	renderViewChips,
+	renderViewPreview,
+	shouldShowMilestone,
+	shouldShowViewChips,
+	showGenericHint,
+	workflowPrompt,
+	type LockedView,
+} from '../ui/proOffer';
 import { renderStreakSaveHint, shouldShowStreakSave, streakSaveOffer } from '../ui/streakSaveHint';
 import { rewriteBlock } from './blockSource';
 import { openOrOfferDailyNote } from './dailyNote';
-
-/** One sentence on what Pro adds; shared by the locked notes so the pitch stays consistent. */
-export const PRO_SUMMARY = 'Pro adds flexible streaks (a weekly goal, weekdays only, rest days, freezes), month, week, quarter and year-to-date views, several habits in one block, and PNG export.';
 
 /**
  * One rendered ```streakwise block. The plugin re-renders all blocks (debounced) when notes change,
@@ -30,6 +41,8 @@ export const PRO_SUMMARY = 'Pro adds flexible streaks (a weekly goal, weekdays o
  */
 export class HeatmapBlock extends MarkdownRenderChild {
 	private exportInput: { model: HeatmapModel; palette: Palette; title: string; view: string; today: string } | null = null;
+	/** Month or week details opened from the view chips. Not written into the note. */
+	private viewPreview: LockedView | null = null;
 	/** Drops a render that finished after a newer one started. */
 	private renderGeneration = 0;
 
@@ -113,10 +126,8 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		});
 
 		for (const err of parsed.errors) root.createDiv({ cls: 'sw-message sw-error', text: err });
-		if (locked.length) {
-			this.renderLockedView(locked, proSoon);
-			return;
-		}
+		// A Pro view or several habits: explain them, then still draw the free year view of the first habit.
+		if (locked.length) this.renderLockedView(locked, proSoon);
 
 		// Empty state: one hint card per note, no empty grid. --text-error stays for real errors only.
 		if (index.byDay.size === 0) {
@@ -145,6 +156,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		const palette = config.palette ?? s.palette;
 		const visible = model.habits.filter((h) => !missing.includes(h.habit));
 		const single = visible.length === 1;
+		const plainSingleHabit = single && !locked.length && !lockedRule && !parsed.errors.length && isClassicRule(config.rule);
 		const canExport = !proSoon && !parsed.errors.length;
 		this.exportInput = canExport ? { model, palette, title: config.title, view: config.view, today } : null;
 
@@ -196,26 +208,65 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		}
 		// Pro lines exist only in the sellable build; FREE_BUILD drops them from main.js entirely.
 		if (!FREE_BUILD) {
-			// A free daily streak that 2 freezes a month would have kept: say so once, in place of the general line.
-			const plainSingleHabit = single && !!first && !lockedRule && !parsed.errors.length && isClassicRule(config.rule);
+			const proCardShown = !!lockedRule || locked.length > 0 || this.viewPreview !== null;
+			if (shouldShowViewChips({
+				isPro, proSoon, hasErrors: parsed.errors.length > 0, lockedCard: locked.length > 0, singleHabit: single, view: config.view,
+			})) {
+				renderViewChips(root, this.viewPreview, (view) => {
+					this.viewPreview = view;
+					this.render();
+				});
+				if (this.viewPreview) {
+					renderViewPreview(root, this.viewPreview, {
+						open: () => plugin.openSettings({ scrollToPro: true }),
+						openUrl: (url) => { window.open(url); },
+					});
+				}
+			}
+			// A free daily streak that 2 freezes a month would have kept, then a milestone, then the general line.
 			const saveState = { isPro, proSoon, dismissed: s.streakSaveHintDismissed, plainSingleHabit };
-			// Only computed when the line could be shown at all.
-			const saveOffer = first && !isPro && !proSoon && !s.streakSaveHintDismissed && plainSingleHabit
+			const saveOffer = !proCardShown && first && !isPro && !proSoon && !s.streakSaveHintDismissed && plainSingleHabit
 				? streakSaveOffer(data.get(first.habit) ?? new Map<string, number>(), today, weekStart)
 				: null;
-			if (shouldShowStreakSave(saveState, saveOffer)) {
+			const reached = plainSingleHabit && first ? milestoneReached(first.flex.current) : null;
+			const line = workflowPrompt({
+				streakSave: shouldShowStreakSave(saveState, saveOffer),
+				milestone: shouldShowMilestone({
+					isPro, proSoon, dismissedMilestone: s.proMilestoneDismissed, cooldownUntil: s.proMilestoneCooldownUntil,
+					plainSingleHabit, proCardShown, hasErrors: parsed.errors.length > 0,
+				}, today, reached),
+				hint: showGenericHint(shouldShowProHint({
+					isPro, proSoon, dismissed: s.proHintDismissed, proCardShown, hasErrors: parsed.errors.length > 0,
+				}), reached),
+			});
+			if (line === 'streak-save' && saveOffer) {
 				renderStreakSaveHint(root, saveOffer, {
 					open: () => plugin.openSettings({ scrollToPro: true }),
+					openUrl: (url) => { window.open(url); },
 					dismiss: () => { void this.dismissStreakSaveHint(); },
 				}, (el, name) => setIcon(el, name));
-			// One quiet, dismissible line on what Pro adds; never next to a Pro card.
-			} else if (shouldShowProHint({ isPro, proSoon, dismissed: s.proHintDismissed, proCardShown: !!lockedRule, hasErrors: parsed.errors.length > 0 })) {
+			} else if (line === 'milestone' && reached !== null) {
+				const milestone = reached;
+				renderMilestoneHint(root, milestone, {
+					open: () => plugin.openSettings({ scrollToPro: true }),
+					openUrl: (url) => { window.open(url); },
+					dismiss: () => { void this.dismissMilestone(milestone, today); },
+				}, (el, name) => setIcon(el, name));
+			} else if (line === 'hint') {
 				renderProHint(root, {
 					open: () => plugin.openSettings({ scrollToPro: true }),
 					dismiss: () => { void this.dismissProHint(); },
 				}, (el, name) => setIcon(el, name));
 			}
 		}
+	}
+
+	private async dismissMilestone(milestone: number, today: string) {
+		const s = this.plugin.settings;
+		s.proMilestoneDismissed = Math.max(s.proMilestoneDismissed, milestone);
+		s.proMilestoneCooldownUntil = milestoneCooldownUntil(today);
+		await this.plugin.saveSettings();
+		this.plugin.refreshBlocks();
 	}
 
 	private async dismissStreakSaveHint() {
@@ -289,19 +340,21 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		const btn = actions.createEl('button', { cls: 'mod-cta', text: proSoon ? 'Open settings' : 'See Streakwise Pro' });
 		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings({ scrollToPro: true }));
 		actions.createSpan({ cls: 'sw-pro-card-note', text: proSoon ? 'Flexible streaks are coming to Pro.' : 'Calculated from your own notes. Nothing is sent anywhere.' });
+		if (!FREE_BUILD && !proSoon) appendProPageLinks(card, (url) => { window.open(url); });
 	}
 
-	/** A view or several habits were requested in the free version: say what Pro adds, without a second copy of the free heatmap. */
+	/** A view or several habits were requested in the free version: say what Pro adds. The free year view still draws. */
 	private renderLockedView(locked: string[], proSoon: boolean) {
 		const card = this.containerEl.createDiv({ cls: 'sw-pro-card' });
 		const head = card.createDiv({ cls: 'sw-pro-card-head' });
 		setIcon(head.createSpan({ cls: 'sw-pro-icon', attr: { 'aria-hidden': 'true' } }), 'lock');
-		const what = locked.join(' and ');
-		head.createSpan({ cls: 'sw-pro-card-title', text: proSoon ? `${what}: planned for Streakwise Pro` : `${what}: part of Streakwise Pro` });
-		card.createDiv({ cls: 'sw-pro-card-body', text: PRO_SUMMARY });
+		const copy = lockedCardCopy(locked, proSoon);
+		head.createSpan({ cls: 'sw-pro-card-title', text: copy.title });
+		card.createDiv({ cls: 'sw-pro-card-body', text: copy.body });
 		const actions = card.createDiv({ cls: 'sw-pro-card-actions' });
 		const btn = actions.createEl('button', { cls: 'mod-cta', text: proSoon ? 'Open settings' : 'See Streakwise Pro' });
 		this.registerDomEvent(btn, 'click', () => this.plugin.openSettings({ scrollToPro: true }));
+		if (!FREE_BUILD && !proSoon) appendProPageLinks(card, (url) => { window.open(url); });
 	}
 
 	/**
