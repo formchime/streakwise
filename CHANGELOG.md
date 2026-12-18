@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.5
+
+- A free heatmap keeps its year view when the block asks for a Pro view or several habits. A card names what Pro adds (US$12 once) and links to the product page and the four-plugin bundle. The free year view of one habit still renders.
+- On a free year heatmap, Year, Month and Week sit under the grid. Month and Week open a short preview; they do not change the block. See Streakwise Pro still opens settings.
+- At a 7, 30, 100 or 365 day streak, one line names a concrete Pro benefit, with See Streakwise Pro, a product page link, and a close button. Closing it hides later milestone lines for 14 days, and that milestone does not come back. The missed-day freeze line also links to the product page. Calculated on this device; nothing is sent.
+- The quiet Pro line under shorter streaks now says what Pro adds (month view, 2 freezes a month, PNG export). It stays hidden once a milestone line has been reached, so closing a milestone does not reveal it.
+- Settings → Pro license links the product page next to the bundle sentence. Buy Pro is unchanged: US$12 once, after the region check and the consent checkbox.
+
 ## 0.4.4
 
 - License activation and validation requests now send the `Polar-Version: 2026-10` header, so they keep using the current Polar API version after Polar switches unversioned requests to 2027-01 on January 11, 2027. No change to license behavior.

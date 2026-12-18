@@ -1,5 +1,5 @@
 import { PALETTES, Palette } from './blockConfig';
-import { WeekStart } from './dates';
+import { WeekStart, isValidKey } from './dates';
 import { HabitSourceSettings, sanitizeMappingText } from './habitSources';
 
 /** Plain (non-license) settings as stored in data.json. */
@@ -15,10 +15,18 @@ export interface PlainSettings extends HabitSourceSettings {
 	proHintDismissed: boolean;
 	/** The streak-freeze tip under a reset free streak was closed (never shown again). Optional so older literals still type-check. */
 	streakSaveHintDismissed?: boolean;
+	/** Highest streak milestone whose Pro line was closed. That milestone does not return. */
+	proMilestoneDismissed?: number;
+	/** YYYY-MM-DD. Milestone lines stay hidden until this day. Empty when there is no cooldown. */
+	proMilestoneCooldownUntil?: string;
 }
 
 const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v : fallback);
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+const nonNegInt = (v: unknown, fallback: number): number =>
+	(typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100_000 ? v : fallback);
+const dayOrEmpty = (v: unknown, fallback: string): string =>
+	(typeof v === 'string' && (v === '' || isValidKey(v)) ? v : fallback);
 
 /**
  * S-25: data.json can be hand-edited or written by another version.
@@ -42,6 +50,12 @@ export function sanitizeSettings(raw: Record<string, unknown>, defaults: PlainSe
 		// Only present when the defaults carry it (the plugin's always do), so older callers see the same shape.
 		...(defaults.streakSaveHintDismissed !== undefined
 			? { streakSaveHintDismissed: typeof raw.streakSaveHintDismissed === 'boolean' ? raw.streakSaveHintDismissed : defaults.streakSaveHintDismissed }
+			: {}),
+		...(defaults.proMilestoneDismissed !== undefined
+			? { proMilestoneDismissed: nonNegInt(raw.proMilestoneDismissed, defaults.proMilestoneDismissed) }
+			: {}),
+		...(defaults.proMilestoneCooldownUntil !== undefined
+			? { proMilestoneCooldownUntil: dayOrEmpty(raw.proMilestoneCooldownUntil, defaults.proMilestoneCooldownUntil) }
 			: {}),
 		sourceCheckboxes: bool(raw.sourceCheckboxes, defaults.sourceCheckboxes),
 		sourceInlineFields: bool(raw.sourceInlineFields, defaults.sourceInlineFields),

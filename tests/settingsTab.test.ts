@@ -305,18 +305,23 @@ test('Buy shows the paid line only after checkout opens; the bundle link uses th
 		assert.match(anchor.textContent ?? '', /US\$39/);
 		assert.equal((setting.descEl?.textContent ?? '').split('US$39').length - 1, 1);
 		assert.equal((setting.descEl?.textContent ?? '').includes('https://'), false);
+		const page = setting.descEl?.querySelectorAll('a')[1];
+		assert.ok(page);
+		assert.equal(page.getAttribute('href'), 'https://formchime.com/streakwise/');
+		assert.match(page.textContent ?? '', /Product page/);
 		anchor.click();
-		assert.deepEqual(opened, [BUNDLE_URL]);
+		page.click();
+		assert.deepEqual(opened, [BUNDLE_URL, 'https://formchime.com/streakwise/']);
 
 		const button = setting.infoEl.querySelector('.sw-buy-button');
 		assert.ok(button);
 		button.click();
 		assert.equal(setting.infoEl.querySelector('.sw-paid-guidance'), null);
-		assert.equal(opened.length, 1, 'unchecked Buy does not open checkout');
+		assert.equal(opened.length, 2, 'unchecked Buy does not open checkout');
 
 		setting.infoEl.querySelector('input')?.click();
 		button.click();
-		assert.deepEqual(opened, [BUNDLE_URL, CHECKOUT_URL]);
+		assert.deepEqual(opened, [BUNDLE_URL, 'https://formchime.com/streakwise/', CHECKOUT_URL]);
 		assert.equal(setting.infoEl.querySelector('.sw-paid-guidance')?.textContent, PAID_GUIDANCE);
 		assert.equal(saves, 0, 'the paid line is not written to data.json');
 

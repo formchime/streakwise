@@ -2,6 +2,7 @@ import { App, Modal, Setting, SuggestModal } from 'obsidian';
 import { FoundProperty, habitLabel } from '../core/discover';
 import { CLASSIC_RULE, PRESET_RULES, StreakRule, computeFlex, isClassicRule, ruleLabel, unitCount } from '../core/rules';
 import type { DayKey, WeekStart } from '../core/dates';
+import { appendProPageLinks } from './proOffer';
 
 /** "Insert heatmap block": choose one of the properties found in the daily notes. */
 export class HabitPickerModal extends SuggestModal<FoundProperty> {
@@ -89,10 +90,14 @@ export class FlexPreviewModal extends Modal {
 		if (!o.onApply) {
 			new Setting(foot)
 				.setName(o.proSoon ? 'Flexible streaks are coming to Streakwise Pro' : 'Flexible streaks are part of Streakwise Pro')
-				.setDesc('The yearly heatmap and the daily streak stay free.')
+				.setDesc(!FREE_BUILD && !o.proSoon
+					? 'The yearly heatmap and the daily streak stay free. Pro is US$12 once.'
+					: 'The yearly heatmap and the daily streak stay free.')
 				.addButton((b) => {
 					b.setButtonText(o.proSoon ? 'Open settings' : 'See Streakwise Pro').setCta().onClick(() => { this.close(); o.onLearnMore?.(); });
 				});
+			// Sellable build only. The free-only bundle drops this branch, including the page URLs.
+			if (!FREE_BUILD && !o.proSoon) appendProPageLinks(foot, (url) => { window.open(url); });
 		}
 	}
 

@@ -46,20 +46,30 @@ test('streak save: one sentence, a labelled button and a labelled close button, 
 	const o = { current: 0, withFreezes: 12 };
 	assert.match(streakSaveText(o), /it ended\./);
 	const root = new FakeNode();
+	const urls: string[] = [];
 	let opened = 0; let dismissed = 0; const icons: string[] = [];
-	const line = renderStreakSaveHint(root, o, { open: () => { opened++; }, dismiss: () => { dismissed++; } }, (_el, n) => { icons.push(n); });
+	const line = renderStreakSaveHint(root, o, {
+		open: () => { opened++; },
+		openUrl: (u) => { urls.push(u); },
+		dismiss: () => { dismissed++; },
+	}, (_el, n) => { icons.push(n); });
 	assert.ok(line.hasClass('sw-pro-hint'));
 	assert.ok(line.hasClass('sw-streak-save'));
-	const [text, open, close] = line.children as [FakeNode, FakeNode, FakeNode];
-	assert.equal(text.text, streakSaveText(o));
-	assert.equal(open.tag, 'button');
-	assert.equal(open.text, 'See Streakwise Pro');
-	assert.equal(open.getAttribute('type'), 'button');
-	assert.equal(close.getAttribute('aria-label'), 'Hide this streak tip');
+	const text = line.children[0];
+	const open = line.children.find((c) => c.tag === 'button' && c.text === 'See Streakwise Pro');
+	const page = line.children.find((c) => c.tag === 'a');
+	const close = line.children.find((c) => c.getAttribute('aria-label') === 'Hide this streak tip');
+	assert.equal(text?.text, streakSaveText(o));
+	assert.equal(open?.tag, 'button');
+	assert.equal(open?.getAttribute('type'), 'button');
+	assert.equal(page?.getAttribute('href'), 'https://formchime.com/streakwise/');
+	assert.equal(close?.getAttribute('aria-label'), 'Hide this streak tip');
 	assert.deepEqual(icons, ['x']);
-	open.click();
-	close.click();
+	open?.click();
+	page?.click();
+	close?.click();
 	assert.deepEqual([opened, dismissed], [1, 1]);
+	assert.deepEqual(urls, ['https://formchime.com/streakwise/']);
 	const all = (n: FakeNode): FakeNode[] => [n, ...n.children.flatMap(all)];
 	for (const n of all(line)) assert.equal(n.getAttribute('style'), null);
 });
