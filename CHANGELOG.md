@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- **Check in today** on the heatmap, in the block menu, and as a command. It writes the habit into today's daily-note frontmatter and creates the note if needed. Amount habits ask for today's number. Undo writes `false`.
+- Hover or focus a day for the date, habit status, and streak around that day. Days are keyboard-focusable; Enter or Space still opens the note.
+- The summary adds last-30-days completion and total active days, next to the current streak, best streak and days done.
+- Pro adds CSV export: every recorded day as `date, habit, value, done`, plus a short Markdown summary. Saved in the vault with PNG export. Free features stay free. Price is unchanged (US$12 once).
+
 ## 0.4.5
 
 - A free heatmap keeps its year view when the block asks for a Pro view or several habits. A card names what Pro adds (US$12 once) and links to the product page and the four-plugin bundle. The free year view of one habit still renders.

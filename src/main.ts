@@ -11,6 +11,7 @@ import { sanitizeSettings } from './core/settingsSanitize';
 import { discoverProperties } from './core/discover';
 import { HabitPickerModal } from './ui/modals';
 import { registerUpgradeCommand, openPluginSettings } from './commands/upgrade';
+import { checkInToday } from './commands/checkIn';
 
 export const BLOCK_LANGUAGE = 'streakwise';
 
@@ -91,6 +92,12 @@ export default class StreakwisePlugin extends Plugin {
 				else if (found.length > 1) new HabitPickerModal(this.app, found, insert).open();
 				else insert('exercise');
 			},
+		});
+
+		this.addCommand({
+			id: 'check-in-today',
+			name: 'Check in today',
+			callback: () => { void checkInToday(this); },
 		});
 
 		this.settingTab = new StreakwiseSettingTab(this.app, this);

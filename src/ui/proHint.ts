@@ -3,7 +3,7 @@
  * Opens the Pro section in settings (same target as "See Streakwise Pro"); no URL, no modal.
  * Once dismissed it never comes back (stored as proHintDismissed in data.json).
  */
-export const PRO_HINT_TEXT = 'Pro: month view, 2 freezes a month, PNG export';
+export const PRO_HINT_TEXT = 'Pro: month view, 2 freezes a month, PNG and CSV export';
 
 export interface ProHintState {
 	/** Licensed Pro users never see it. */

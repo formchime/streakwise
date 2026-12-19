@@ -1,6 +1,6 @@
 {
 	"name": "streakwise",
-	"version": "0.4.5",
+	"version": "0.5.0",
 	"description": "Turn habits in your daily notes into a yearly heatmap with streaks. Optional Pro upgrade.",
 	"main": "main.js",
 	"type": "module",

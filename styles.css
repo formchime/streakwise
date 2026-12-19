@@ -2,6 +2,7 @@
    Sequential ramps: lightness changes with the level, so levels do not rely on hue alone. */
 
 .sw-block {
+	position: relative;
 	margin: var(--size-4-2) 0; container-type: inline-size;
 	padding: var(--size-4-3) var(--size-4-4) var(--size-4-3);
 	border: 1px solid var(--background-modifier-border); border-radius: var(--radius-l);
@@ -46,6 +47,8 @@
 .sw-cell.sw-frozen { fill: var(--background-primary); stroke: var(--sw-2); stroke-width: 1.5; stroke-dasharray: none; }
 .sw-svg.sw-clickable .sw-cell:not(.sw-future) { cursor: pointer; }
 .sw-svg.sw-clickable .sw-cell:not(.sw-future):hover { stroke: var(--text-normal); stroke-width: 1.5; stroke-dasharray: none; }
+.sw-svg.sw-clickable .sw-cell:focus { outline: none; stroke: var(--interactive-accent); stroke-width: 1.5; stroke-dasharray: none; }
+.sw-svg.sw-clickable .sw-cell:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
 
 /* S-12: every filled level has >= 3:1 contrast against the default light (#ffffff) and dark (#1e1e1e)
    backgrounds; --sw-on-N is the day-number colour for that level (>= 4.5:1). Checked by tests/contrast.test.ts. */
@@ -115,6 +118,21 @@
 .sw-sub { margin-top: var(--size-4-2); font-size: var(--font-ui-small); color: var(--text-muted); }
 .sw-rule-chip { white-space: nowrap; padding: 1px 6px; border-radius: var(--radius-s); background: var(--background-modifier-hover); color: var(--text-normal); }
 .sw-nudge { margin-top: 2px; font-size: var(--font-ui-small); color: var(--text-accent); }
+.sw-progress { margin-top: 2px; font-size: var(--font-ui-small); color: var(--text-muted); }
+.sw-checkin { margin: 0 0 var(--size-4-3); }
+button.sw-checkin-btn { height: auto; padding: 4px 12px; }
+button.sw-checkin-done { background: var(--background-modifier-hover); color: var(--text-muted); box-shadow: none; }
+.sw-tip {
+	position: absolute; z-index: 2; display: none; max-width: 16em;
+	padding: 6px 8px; border-radius: var(--radius-s);
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary); color: var(--text-normal);
+	font-size: var(--font-ui-smaller); box-shadow: var(--shadow-s); pointer-events: none;
+}
+.sw-tip.sw-tip-visible { display: block; }
+.sw-tip-date { font-weight: var(--font-semibold); }
+.sw-tip-status, .sw-tip-streak { color: var(--text-muted); }
+.sw-tip-action { margin-top: 2px; color: var(--text-faint); }
 .theme-light .sw-nudge { color: color-mix(in srgb, var(--text-accent) 70%, black); }
 @container (max-width: 360px) {
 	.sw-week { align-items: flex-start; }
