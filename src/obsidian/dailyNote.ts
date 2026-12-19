@@ -35,7 +35,8 @@ async function ensureFolder(app: App, folder: string) {
 	}
 }
 
-async function createDailyNote(app: App, day: string, source: DailySource): Promise<TFile> {
+/** Create the daily note for `day` if needed, using the configured template. */
+export async function createDailyNote(app: App, day: string, source: DailySource): Promise<TFile> {
 	const name = formatDailyNoteName(day, source.format);
 	const path = normalizePath(`${source.folder ? source.folder + '/' : ''}${name}.md`);
 	await ensureFolder(app, path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');

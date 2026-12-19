@@ -2,14 +2,18 @@ import { HabitHeatmap, HeatmapModel } from '../core/heatmapModel';
 import { habitLabel } from '../core/discover';
 import { isClassicRule, ruleLabel, unitCount } from '../core/rules';
 import { periodLabel, statsLine } from '../obsidian/renderSvg';
+import { progressLine, progressSnapshot } from '../core/progress';
+import type { DayKey } from '../core/dates';
 
 /**
  * The part people look at first: the current streak as a big number, this week at a glance,
  * then one quiet line of context. Plain HTML so it wraps in narrow panes.
  */
-export function renderSummary(parent: HTMLElement, model: HeatmapModel, h: HabitHeatmap, today: string, showName: boolean) {
+export function renderSummary(parent: HTMLElement, model: HeatmapModel, h: HabitHeatmap, today: string, showName: boolean, values?: Map<DayKey, number>) {
 	const f = h.flex, s = h.stats;
-	const box = parent.createDiv({ cls: 'sw-summary', attr: { 'aria-label': statsLine(h, model, today) } });
+	const snap = values ? progressSnapshot(values, today) : null;
+	const aria = snap ? `${statsLine(h, model, today)} · ${progressLine(snap)}` : statsLine(h, model, today);
+	const box = parent.createDiv({ cls: 'sw-summary', attr: { 'aria-label': aria } });
 	if (showName) box.createDiv({ cls: 'sw-habit-name', text: habitLabel(h.habit) });
 
 	const top = box.createDiv({ cls: 'sw-summary-top' });
@@ -48,6 +52,12 @@ export function renderSummary(parent: HTMLElement, model: HeatmapModel, h: Habit
 		}
 	} else {
 		sub.createSpan({ cls: 'sw-nowrap', text: `${s.doneDays} of ${s.elapsedDays} days ${periodLabel(model, today)} (${pct}%)` });
+	}
+	if (snap) {
+		const extra = box.createDiv({ cls: 'sw-progress' });
+		extra.createSpan({ cls: 'sw-nowrap', text: `Last 30 days ${snap.last30.done}/${snap.last30.elapsed} (${snap.last30.pct}%)` });
+		extra.createSpan({ cls: 'sw-sub-sep', text: ' · ' });
+		extra.createSpan({ cls: 'sw-nowrap', text: `${snap.totalActiveDays} ${snap.totalActiveDays === 1 ? 'day' : 'days'} total` });
 	}
 	if (f.nudge) box.createDiv({ cls: 'sw-nudge', text: f.nudge });
 }

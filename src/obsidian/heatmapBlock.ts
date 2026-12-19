@@ -1,21 +1,20 @@
 import { moreDays } from '../core/plural';
-import { Keymap, MarkdownPostProcessorContext, MarkdownRenderChild, Menu, Notice, setIcon } from 'obsidian';
+import { Keymap, MarkdownPostProcessorContext, MarkdownRenderChild, Menu, Notice, PaneType, setIcon } from 'obsidian';
 import { todayKey } from './time';
 import type StreakwisePlugin from '../main';
 import { applyFreeLimits, parseBlockConfig } from '../core/blockConfig';
-import { buildHeatmapModel } from '../core/heatmapModel';
+import { buildHeatmapModel, type Cell, type HabitHeatmap, type HeatmapModel } from '../core/heatmapModel';
 import { DedupedEntries, duplicatesInRange } from '../core/dailyEntries';
 import { DailySource, resolveDailySource } from './dataSource';
 import { habitValues } from '../core/habitSources';
 import { formatDailyNoteName } from '../core/noteDates';
 import { fitToContent, renderExportSvg, renderGridSvg, renderLegendSwatches, renderMarkSwatch, renderWeekdayAxis } from './renderSvg';
-import type { HeatmapModel } from '../core/heatmapModel';
 import type { Palette } from '../core/blockConfig';
 import { savePngToVault, svgToPng } from './exportPng';
 import { discoverProperties, habitLabel, replaceHabitInSource, setRuleInSource } from '../core/discover';
 import { StreakRule, computeFlex, isClassicRule, ruleLabel, ruleLines, unitCount } from '../core/rules';
 import { renderSummary } from '../ui/summary';
-import { FlexPreviewModal } from '../ui/modals';
+import { CheckInAmountModal, FlexPreviewModal } from '../ui/modals';
 import { renderProHint, shouldShowProHint } from '../ui/proHint';
 import {
 	appendProPageLinks,
@@ -34,6 +33,13 @@ import {
 import { renderStreakSaveHint, shouldShowStreakSave, streakSaveOffer } from '../ui/streakSaveHint';
 import { rewriteBlock } from './blockSource';
 import { openOrOfferDailyNote } from './dailyNote';
+import { planCheckIn } from '../core/checkIn';
+import { renderCheckInBar } from '../ui/checkInBar';
+import { writeHabitCheckInOrNotice } from './checkIn';
+import { dayTooltip } from '../core/dayTooltip';
+import { fillDayTooltip, hideDayTooltip } from '../ui/dayTooltip';
+import { habitCsv, habitSummaryMarkdown } from '../core/csvExport';
+import { saveTextToVault } from './exportCsv';
 
 /**
  * One rendered ```streakwise block. The plugin re-renders all blocks (debounced) when notes change,
@@ -41,6 +47,7 @@ import { openOrOfferDailyNote } from './dailyNote';
  */
 export class HeatmapBlock extends MarkdownRenderChild {
 	private exportInput: { model: HeatmapModel; palette: Palette; title: string; view: string; today: string } | null = null;
+	private csvInput: { habits: { habit: string; values: Map<string, number>; rule: StreakRule }[]; today: string; weekStart: 0 | 1 } | null = null;
 	/** Month or week details opened from the view chips. Not written into the note. */
 	private viewPreview: LockedView | null = null;
 	/** Drops a render that finished after a newer one started. */
@@ -93,6 +100,7 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		root.empty();
 		root.addClass('sw-block');
 		this.exportInput = null;
+		this.csvInput = null;
 
 		const source = resolveDailySource(plugin.app, s);
 		const index = plugin.dailyIndex.get(source);
@@ -159,6 +167,10 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		const plainSingleHabit = single && !locked.length && !lockedRule && !parsed.errors.length && isClassicRule(config.rule);
 		const canExport = !proSoon && !parsed.errors.length;
 		this.exportInput = canExport ? { model, palette, title: config.title, view: config.view, today } : null;
+		this.csvInput = canExport ? {
+			habits: visible.map((h) => ({ habit: h.habit, values: data.get(h.habit) ?? new Map<string, number>(), rule: config.rule })),
+			today, weekStart,
+		} : null;
 
 		// Header: block title (or the habit, for a single-habit block) and the block menu.
 		const head = root.createDiv({ cls: 'sw-head' });
@@ -175,19 +187,20 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		if (lockedRule && first) this.renderRulePreview(lockedRule, data.get(first.habit) ?? new Map<string, number>(), today, weekStart, first.flex.current, proSoon);
 
 		// Layout (S-11): summary and legend are HTML so they wrap in narrow panes; only the grid scrolls.
+		const tip = root.createDiv({ cls: 'sw-tip', attr: { role: 'tooltip' } });
 		for (const habit of visible) {
-			renderSummary(root, model, habit, today, !single || !!config.title);
+			const values = data.get(habit.habit) ?? new Map<string, number>();
+			renderSummary(root, model, habit, today, !single || !!config.title, values);
+			renderCheckInBar(root, planCheckIn(values, today, config.rule, habitLabel(habit.habit)), () => {
+				void this.checkInHabit(habit.habit, values, today, config.rule, source, index.byDay.get(today)?.path);
+			});
 			// Weekday labels stay put; only the cells (and month labels) scroll.
 			const row = root.createDiv({ cls: 'sw-grid-row' });
 			const axis = renderWeekdayAxis(model);
 			if (axis) row.appendChild(axis);
 			const scroll = row.createDiv({ cls: 'sw-scroll-wrap' }).createDiv({ cls: 'sw-scroll' });
-			scroll.appendChild(renderGridSvg(model, habit, palette, today));
-			this.registerDomEvent(scroll, 'click', (evt) => {
-				const cell = (evt.target as Element | null)?.closest?.('rect[data-day]');
-				const day = cell?.getAttribute('data-day');
-				if (day) void openOrOfferDailyNote(plugin.app, day, index.byDay.get(day)?.path, source, Keymap.isModEvent(evt), today);
-			});
+			scroll.appendChild(renderGridSvg(model, habit, palette, today, values));
+			this.bindDayCells(scroll, tip, habit, values, today, source, index, config.rule);
 			this.scrollToToday(scroll, today);
 		}
 		const legend = root.createDiv({ cls: 'sw-legend', attr: { role: 'img', 'aria-label': 'Colour scale: lighter is less, stronger is more' } });
@@ -291,6 +304,11 @@ export class HeatmapBlock extends MarkdownRenderChild {
 			void openOrOfferDailyNote(plugin.app, o.today, o.index.byDay.get(o.today)?.path, o.source, false, o.today);
 		}));
 		if (o.habit) {
+			menu.addItem((i) => i.setTitle('Check in today').setIcon('check').onClick(() => {
+				void this.checkInHabit(o.habit, o.values, o.today, o.rule, o.source, o.index.byDay.get(o.today)?.path);
+			}));
+		}
+		if (o.habit) {
 			menu.addItem((i) => i.setTitle(o.isPro ? 'Flexible streak…' : 'Preview a flexible streak').setIcon('flame').onClick(() => {
 				new FlexPreviewModal(plugin.app, {
 					habit: o.habit, values: o.values, today: o.today, weekStart: o.weekStart, current: o.rule, proSoon: o.proSoon,
@@ -307,6 +325,14 @@ export class HeatmapBlock extends MarkdownRenderChild {
 				if (!o.canExport) i.setDisabled(true);
 				i.onClick(() => {
 					if (o.isPro) void this.exportPng();
+					else plugin.openSettings({ scrollToPro: true });
+				});
+			});
+			menu.addItem((i) => {
+				i.setTitle(o.isPro ? 'Export habit data as CSV' : 'Export habit data as CSV (Pro)').setIcon('file-spreadsheet');
+				if (!o.canExport) i.setDisabled(true);
+				i.onClick(() => {
+					if (o.isPro) void this.exportCsv();
 					else plugin.openSettings({ scrollToPro: true });
 				});
 			});
@@ -449,6 +475,102 @@ export class HeatmapBlock extends MarkdownRenderChild {
 		ro.observe(scroll);
 		this.register(() => ro.disconnect());
 		window.requestAnimationFrame(align);
+	}
+
+	private bindDayCells(
+		scroll: HTMLElement,
+		tip: HTMLElement,
+		habit: HabitHeatmap,
+		values: Map<string, number>,
+		today: string,
+		source: DailySource,
+		index: DedupedEntries,
+		rule: StreakRule,
+	) {
+		const { plugin } = this;
+		const cellOf = (day: string): Cell | null => {
+			for (const week of habit.weeks) for (const c of week) if (c?.day === day) return c;
+			return null;
+		};
+		const show = (rect: Element) => {
+			const day = rect.getAttribute('data-day');
+			const cell = day ? cellOf(day) : null;
+			if (!cell) return;
+			fillDayTooltip(tip, dayTooltip(cell, habit.habit, values, today, rule));
+			const box = rect.getBoundingClientRect();
+			const host = this.containerEl.getBoundingClientRect();
+			tip.setCssProps({
+				left: `${Math.max(0, box.left - host.left)}px`,
+				top: `${Math.max(0, box.bottom - host.top + 6)}px`,
+			});
+		};
+		const hide = () => hideDayTooltip(tip);
+		const openDay = (day: string, newTab: PaneType | boolean) => {
+			void openOrOfferDailyNote(plugin.app, day, index.byDay.get(day)?.path, source, newTab, today);
+		};
+		this.registerDomEvent(scroll, 'click', (evt) => {
+			const cell = (evt.target as Element | null)?.closest?.('rect[data-day]');
+			const day = cell?.getAttribute('data-day');
+			if (day) openDay(day, Keymap.isModEvent(evt));
+		});
+		this.registerDomEvent(scroll, 'pointerover', (evt) => {
+			const cell = (evt.target as Element | null)?.closest?.('rect[data-day]');
+			if (cell) show(cell);
+		});
+		this.registerDomEvent(scroll, 'pointerleave', hide);
+		this.registerDomEvent(scroll, 'focusin', (evt) => {
+			const cell = (evt.target as Element | null)?.closest?.('rect[data-day]');
+			if (cell) show(cell);
+		});
+		this.registerDomEvent(scroll, 'focusout', hide);
+		this.registerDomEvent(scroll, 'keydown', (evt) => {
+			const key = evt.key;
+			if (key !== 'Enter' && key !== ' ') return;
+			const cell = (evt.target as Element | null)?.closest?.('rect[data-day]');
+			const day = cell?.getAttribute('data-day');
+			if (!day) return;
+			evt.preventDefault();
+			openDay(day, false);
+		});
+		scroll.addEventListener('scroll', hide, { passive: true });
+	}
+
+	private async checkInHabit(
+		habit: string,
+		values: Map<string, number>,
+		today: string,
+		rule: StreakRule,
+		source: DailySource,
+		existingPath: string | undefined,
+	) {
+		const plan = planCheckIn(values, today, rule, habitLabel(habit));
+		const write = async (value: boolean | number) => {
+			const ok = await writeHabitCheckInOrNotice(this.plugin.app, {
+				habit, day: today, existingPath, source, value,
+			});
+			if (ok) new Notice(value === false ? `Cleared ${habitLabel(habit)} for today` : `Checked in ${habitLabel(habit)}`);
+		};
+		if (plan.done) { await write(false); return; }
+		if (plan.numeric) {
+			new CheckInAmountModal(this.plugin.app, habit, plan.suggestedAmount, (amount) => { void write(amount); }).open();
+			return;
+		}
+		await write(true);
+	}
+
+	async exportCsv(): Promise<string | null> {
+		if (FREE_BUILD || !this.csvInput || !this.plugin.license.isPro()) return null;
+		const { habits, today, weekStart } = this.csvInput;
+		try {
+			const folder = this.plugin.settings.exportFolder;
+			const csvPath = await saveTextToVault(this.plugin.app, folder, `streakwise-habits-${today}`, 'csv', habitCsv(habits));
+			const summaryPath = await saveTextToVault(this.plugin.app, folder, `streakwise-summary-${today}`, 'md', habitSummaryMarkdown(habits, today, weekStart));
+			new Notice(`Saved ${csvPath} and ${summaryPath}`);
+			return csvPath;
+		} catch (e) {
+			new Notice(`Streakwise export failed: ${(e as Error).message}`);
+			return null;
+		}
 	}
 
 	async exportPng(): Promise<string | null> {

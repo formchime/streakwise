@@ -3,13 +3,14 @@ import { FoundProperty, habitLabel } from '../core/discover';
 import { CLASSIC_RULE, PRESET_RULES, StreakRule, computeFlex, isClassicRule, ruleLabel, unitCount } from '../core/rules';
 import type { DayKey, WeekStart } from '../core/dates';
 import { appendProPageLinks } from './proOffer';
+import { parseCheckInAmount } from '../core/checkIn';
 
 /** "Insert heatmap block": choose one of the properties found in the daily notes. */
 export class HabitPickerModal extends SuggestModal<FoundProperty> {
-	constructor(app: App, private readonly found: FoundProperty[], private readonly onPick: (name: string) => void) {
+	constructor(app: App, private readonly found: FoundProperty[], private readonly onPick: (name: string) => void, purpose = 'insert heatmap') {
 		super(app);
 		this.setPlaceholder('Which habit should the heatmap show?');
-		this.setInstructions([{ command: '↵', purpose: 'insert heatmap' }, { command: 'esc', purpose: 'cancel' }]);
+		this.setInstructions([{ command: '↵', purpose }, { command: 'esc', purpose: 'cancel' }]);
 	}
 
 	getSuggestions(query: string): FoundProperty[] {
@@ -99,6 +100,45 @@ export class FlexPreviewModal extends Modal {
 			// Sellable build only. The free-only bundle drops this branch, including the page URLs.
 			if (!FREE_BUILD && !o.proSoon) appendProPageLinks(foot, (url) => { window.open(url); });
 		}
+	}
+
+	onClose() {
+		this.contentEl.empty();
+	}
+}
+
+/** Ask for today's amount when the habit is recorded as a number. */
+export class CheckInAmountModal extends Modal {
+	constructor(
+		app: App,
+		private readonly habit: string,
+		private readonly suggested: number,
+		private readonly onSave: (amount: number) => void,
+	) {
+		super(app);
+	}
+
+	onOpen() {
+		this.titleEl.setText(`Log ${habitLabel(this.habit)} for today`);
+		this.contentEl.createEl('p', { text: 'Enter today\'s amount. It is saved in today\'s daily note.' });
+		let draft = String(this.suggested);
+		new Setting(this.contentEl)
+			.setName('Amount')
+			.addText((t) => {
+				t.setValue(draft).onChange((v) => { draft = v; });
+				t.inputEl.type = 'number';
+				t.inputEl.min = '0';
+				t.inputEl.step = 'any';
+				window.setTimeout(() => t.inputEl.focus(), 0);
+			});
+		new Setting(this.contentEl)
+			.addButton((b) => b.setButtonText('Cancel').onClick(() => this.close()))
+			.addButton((b) => b.setButtonText('Save').setCta().onClick(() => {
+				const amount = parseCheckInAmount(draft);
+				if (amount === null) return;
+				this.close();
+				this.onSave(amount);
+			}));
 	}
 
 	onClose() {

@@ -3,7 +3,8 @@ import { LEVELS } from '../core/scale';
 import { parseKey } from '../core/dates';
 import { Palette } from '../core/blockConfig';
 import { habitLabel } from '../core/discover';
-import { monthName, unitCount } from '../core/rules';
+import { CLASSIC_RULE, StreakRule, monthName, unitCount } from '../core/rules';
+import { dayTooltip, dayTooltipText } from '../core/dayTooltip';
 
 const NS = 'http://www.w3.org/2000/svg';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -22,13 +23,8 @@ function text(parent: Element, x: number, y: number, content: string, cls: strin
 	return t;
 }
 
-function describe(c: { value: number | null; day: string; future: boolean; before: boolean; mark: string | null }, habit: string): string {
-	const label = habitLabel(habit);
-	if (c.future) return `${c.day}`;
-	const state = c.mark === 'frozen' ? 'missed, covered by a freeze'
-		: c.value === null ? (c.mark === 'rest' ? 'rest day' : 'no entry')
-			: c.value > 0 ? `${c.value}` : 'not done';
-	return `${c.day} · ${label}: ${state}\nClick to open the daily note`;
+function describe(c: Cell, habit: string, values: Map<string, number>, today: string, rule: StreakRule): string {
+	return dayTooltipText(dayTooltip(c, habit, values, today, rule));
 }
 
 /** "in 2026", "in November 2026", "this week": the period the done-days count refers to. */
@@ -57,7 +53,7 @@ const isCalendar = (m: HeatmapModel) => m.view === 'month' || m.view === 'week';
 
 /** Draws one habit's grid into `parent` at (x, y). Returns its size. */
 /** `weekdayLabels: false` leaves out the Mon/Wed/Fri column (on screen it is a separate, non-scrolling SVG). */
-function drawGrid(parent: Element, model: HeatmapModel, habit: HabitHeatmap, x: number, y: number, weekdayLabels = true): { width: number; height: number } {
+function drawGrid(parent: Element, model: HeatmapModel, habit: HabitHeatmap, x: number, y: number, weekdayLabels = true, today = '', values?: Map<string, number>, interactive = false): { width: number; height: number } {
 	const calendar = isCalendar(model);
 	const cell = calendar ? 30 : 10;
 	const step = cell + (calendar ? 4 : 2);
@@ -71,7 +67,7 @@ function drawGrid(parent: Element, model: HeatmapModel, habit: HabitHeatmap, x: 
 		weeks.forEach((week, row) => week.forEach((c, col) => {
 			if (!c) return;
 			const cx = col * step, cy = 16 + row * step;
-			drawCell(g, c, cx, cy, cell, habit.habit);
+			drawCell(g, c, cx, cy, cell, habit, today, values, interactive);
 			text(g, cx + cell / 2, cy + cell / 2 + 4, String(parseKey(c.day).day), `sw-daynum sw-on-l${c.level}`, { 'text-anchor': 'middle' });
 		}));
 		return { width: 7 * step, height: 16 + weeks.length * step };
@@ -88,21 +84,29 @@ function drawGrid(parent: Element, model: HeatmapModel, habit: HabitHeatmap, x: 
 		}
 	});
 	weeks.forEach((week, col) => week.forEach((c, row) => {
-		if (c) drawCell(g, c, col * step, 14 + row * step, cell, habit.habit);
+		if (c) drawCell(g, c, col * step, 14 + row * step, cell, habit, today, values, interactive);
 	}));
 	return { width: left + weeks.length * step, height: 14 + 7 * step };
 }
 
-function drawCell(g: Element, c: Cell, x: number, y: number, size: number, habit: string) {
+function drawCell(g: Element, c: Cell, x: number, y: number, size: number, habit: HabitHeatmap, today: string, values: Map<string, number> | undefined, interactive: boolean) {
 	const cls = ['sw-cell', `sw-l${c.level}`];
 	if (c.future) cls.push('sw-future');
 	else if (c.before && c.value === null) cls.push('sw-before');
 	else if (c.mark === 'frozen') cls.push('sw-frozen');
 	else if (c.mark === 'rest' && c.level === 0) cls.push('sw-rest');
 	else if (c.value === null) cls.push('sw-nodata');
+	const map = values ?? new Map<string, number>();
+	const label = describe(c, habit.habit, map, today, habit.rule ?? CLASSIC_RULE);
+	const attrs: Attrs = { x: x + 0.5, y: y + 0.5, width: size - 1, height: size - 1, rx: size > 15 ? 4 : 2, class: cls.join(' '), 'data-day': c.day };
+	if (interactive && !c.future) {
+		attrs.tabindex = 0;
+		attrs.role = 'button';
+		attrs['aria-label'] = label.replace(/\n/g, '. ');
+	}
 	// Inset by 0.5 so the 1px border of empty cells is not clipped.
-	const r = el('rect', { x: x + 0.5, y: y + 0.5, width: size - 1, height: size - 1, rx: size > 15 ? 4 : 2, class: cls.join(' '), 'data-day': c.day }, g);
-	el('title', {}, r).textContent = describe(c, habit);
+	const r = el('rect', attrs, g);
+	el('title', {}, r).textContent = label;
 }
 
 function sized(svg: SVGSVGElement, width: number, height: number) {
@@ -127,9 +131,9 @@ function scaled(svg: SVGSVGElement): SVGSVGElement {
 }
 
 /** On-screen grid for one habit. Title, stats and legend are HTML around it so they wrap (S-11). */
-export function renderGridSvg(model: HeatmapModel, habit: HabitHeatmap, palette: Palette, today = ''): SVGSVGElement {
+export function renderGridSvg(model: HeatmapModel, habit: HabitHeatmap, palette: Palette, today = '', values?: Map<string, number>): SVGSVGElement {
 	const svg = el('svg', { class: `sw-svg sw-clickable sw-palette-${palette}`, role: 'img', 'aria-label': statsLine(habit, model, today) });
-	const size = drawGrid(svg, model, habit, 1, 1, isCalendar(model));
+	const size = drawGrid(svg, model, habit, 1, 1, isCalendar(model), today, values, true);
 	return scaled(sized(svg, size.width + 2, size.height + 2));
 }
 
@@ -171,7 +175,7 @@ export function renderExportSvg(model: HeatmapModel, palette: Palette, title: st
 	for (const habit of model.habits) {
 		text(svg, pad, y + 12, statsLine(habit, model, today), 'sw-svg-stats');
 		y += 22;
-		y += drawGrid(svg, model, habit, pad, y).height + 8;
+		y += drawGrid(svg, model, habit, pad, y, true, today).height + 8;
 	}
 	text(svg, pad, y + 10, 'Less', 'sw-axis');
 	const swatches = el('g', { transform: `translate(${pad + 30}, ${y})` }, svg);

@@ -4,7 +4,7 @@
 
 *Streakwise 0.3.0 (free), rendered in Obsidian with demo data.*
 
-Turn the habits already in your daily notes into a yearly heatmap with your current streak, with no new note format to learn. A habit can be a frontmatter property (`exercise: 30 min`, `reading: true`), and, when you turn the source on, a checked task (`- [x] run`), an inline field (`run:: true`, `habit:: 30`), or a tag (`#habit/run`). **Free:** a yearly heatmap and daily streak for one habit per block, this week at a glance, property suggestions from your notes, those extra sources, and click a day to open its note; it works offline. **Pro** (US$12 once, plus tax where applicable; no subscription) adds flexible streaks (weekly goal, weekdays only or rest days, freezes, minimum amount), month, week, quarter and year-to-date views, several habits in one block, and PNG export.
+Turn the habits already in your daily notes into a yearly heatmap with your current streak, with no new note format to learn. A habit can be a frontmatter property (`exercise: 30 min`, `reading: true`), and, when you turn the source on, a checked task (`- [x] run`), an inline field (`run:: true`, `habit:: 30`), or a tag (`#habit/run`). **Free:** a yearly heatmap and daily streak for one habit per block, this week at a glance, last-30-days completion and total active days, property suggestions from your notes, those extra sources, hover or focus a day for its date and streak, **Check in today** on the heatmap, and click a day to open its note; it works offline. **Pro** (US$12 once, plus tax where applicable; no subscription) adds flexible streaks (weekly goal, weekdays only or rest days, freezes, minimum amount), month, week, quarter and year-to-date views, several habits in one block, PNG export, and CSV export.
 
 **[Product page and screenshots](https://formchime.com/streakwise/)** · **[Buy Streakwise Pro – US$12 once](https://formchime.com/streakwise/#pro)** · Install free: Settings → Community plugins → Browse → "Streakwise"
 
@@ -12,7 +12,9 @@ Turn the habits already in your daily notes into a yearly heatmap with your curr
 
 ## Features
 
-- Yearly heatmap of one habit per block, with current streak, longest streak and days done.
+- Yearly heatmap of one habit per block, with current streak, longest streak, days done, last-30-days completion and total active days.
+- **Check in today** on the heatmap (or the command **Check in today**) writes the habit into today's daily note. Amount habits ask for today's number. Undo writes `false`.
+- Hover or focus a day to see the date, whether it was done, and the streak around that day. Click still opens the note.
 - Optional habit sources, off until you turn them on: checked tasks, inline fields (`key:: value`), and `#habit/name` tags. Frontmatter is always read. The same habit on the same day counts once.
 - Several blocks in one note, each with its own habit and colours.
 - Follows your theme: the default "Accent" colours use your theme's accent colour; 4 fixed palettes (green, blue, purple, orange) are also available. Higher values get darker in light themes and brighter in dark themes, so levels can be read by lightness, not hue alone.
@@ -24,6 +26,7 @@ Turn the habits already in your daily notes into a yearly heatmap with your curr
 - Month and week views: see this week at a glance without scrolling a whole year. Quarter and year-to-date views too.
 - Several habits in one block: exercise, reading and sleep side by side.
 - PNG export: drop your year into a review note or share it (generated locally, no upload).
+- CSV export: a spreadsheet of every recorded day (`date, habit, value, done`) plus a short Markdown summary of streaks and the last 30 days. Saved in the vault, no upload.
 
 Pro checks your license online at most once a day (or on every startup while a stored key isn't unlocking Pro) and works offline for up to 7 days. Use it on up to 5 devices; full refund within 14 days.
 
@@ -78,7 +81,7 @@ When the same habit is recorded in more than one place on the same day, it count
 
 Only notes **inside the daily-notes folder or its subfolders** are counted. A note matches if its path relative to that folder (for formats like `YYYY/MM/YYYY-MM-DD`) or its file name (for notes archived in subfolders, e.g. `Daily/2026/2026-10-17.md`) matches the date format. Notes outside the folder (e.g. `Archive/2026-10-17.md` when the folder is `Daily`) are ignored. If no daily notes are found, the note shows one hint card with the folder and format it looked for and a button that opens Streakwise settings. If two notes still map to the same day (e.g. format `YYYY-M-D` with both `2026-10-7.md` and `2026-10-07.md`), the one with the **shortest path** is used (ties: alphabetical), and blocks whose date range includes that day show which note was ignored.
 
-The command **Insert heatmap block** adds a starter block. The command **Upgrade to Pro or enter license key** opens settings on the Pro license section; it is hidden when Pro is already active.
+The command **Insert heatmap block** adds a starter block. The command **Check in today** marks the default habit done for today (or asks which habit if none is set). The command **Upgrade to Pro or enter license key** opens settings on the Pro license section; it is hidden when Pro is already active.
 
 On a free year heatmap, **Year**, **Month** and **Week** sit under the grid. **Year** is the view you have. **Month** and **Week** are marked **Pro**; selecting one explains that view and does not change the block. **See Streakwise Pro** opens settings. **Product page** opens https://formchime.com/streakwise/ and the bundle sentence opens https://formchime.com/obsidian-bundle/. Nothing from the vault is sent.
 
@@ -99,7 +102,7 @@ If a block asks for a Pro view (`month`, `week`, `quarter`, `ytd`) or several ha
 
 ## Network use disclosure
 
-- **No network requests are made unless you open the Pro settings panel or enter a license key.** All heatmap, streak and PNG export features run locally. Clicking **Product page** or the bundle sentence opens that page in your browser (https://formchime.com/streakwise/ or https://formchime.com/obsidian-bundle/). The plugin does not fetch those pages, and nothing from the vault is sent.
+- **No network requests are made unless you open the Pro settings panel or enter a license key.** All heatmap, streak, check-in, PNG export and CSV export features run locally. Clicking **Product page** or the bundle sentence opens that page in your browser (https://formchime.com/streakwise/ or https://formchime.com/obsidian-bundle/). The plugin does not fetch those pages, and nothing from the vault is sent.
 - When you open **Settings → Streakwise → Pro license** without an active Pro key, Streakwise sends one `GET https://formchime.com/api/region` request to check whether Pro can be sold in your region (nothing else is sent). This request sends your IP address to formchime.com, which reads only the country Cloudflare derives from it. formchime.com does not store your IP; Cloudflare's request logs may include it for up to 7 days. When you press Buy Pro, formchime.com passes your IP to Polar to create the checkout (tax and fraud checks), and records your two-letter country code (from Cloudflare) and the product name in that Polar checkout's metadata; formchime.com itself does not keep them. formchime.com privacy policy: https://formchime.com/streakwise/privacy. If the answer is "blocked", the Buy Pro button is hidden. If the request fails, times out (10 seconds) or returns an unexpected answer, the Buy Pro button is also hidden and the panel says "Couldn't check your region. Reopen settings later to try again." Checkout itself is also blocked if your region can't be determined.
 - With a key, when you press **Activate** or **Remove**, then at most **once a day** on startup (or on every startup while a stored key is not currently unlocking Pro, so Pro comes back as soon as you're online), Streakwise contacts Polar:
   - `POST https://api.polar.sh/v1/customer-portal/license-keys/activate` — reserves one of the key's 5 device slots (sends the key, our public Polar organization ID and a device label such as "Obsidian – macOS – a1b2": app, platform and a random 4-character device code, shown in settings as "This device", so you can tell devices apart in the portal; no vault name, user name or host name).
@@ -114,7 +117,7 @@ If a block asks for a Pro view (`month`, `week`, `quarter`, `ytd`) or several ha
 - Settings and the cached license result are stored in `.obsidian/plugins/streakwise/data.json` in your vault.
 - **License key:** on Obsidian 1.11.4+ it is stored in Obsidian's **Keychain** (Settings → Keychain, ID `streakwise-license-key`), not in vault files, so it is not synced or committed with your notes. Encryption comes from the operating system's secret store; if none is available (e.g. some Linux setups), Obsidian keeps Keychain secrets unencrypted (on Linux without a keyring/secret service, the key ends up in plain text in Obsidian's own profile storage). On Obsidian versions before 1.11.4 the key is stored in plain text in `data.json`, so it travels with your vault if you sync it or keep it in git; the settings tab warns about this, and we recommend updating Obsidian. Keys saved by earlier builds are migrated automatically.
 - The random device code is kept in Obsidian's local storage on this device (not in `data.json`), so each device keeps its own code even if your vault syncs.
-- Exported PNGs go to the folder set in settings (default `Streakwise exports/`).
+- Exported PNGs, CSV files and summaries go to the folder set in settings (default `Streakwise exports/`).
 - No files outside your vault are read or written (besides Obsidian's own Keychain).
 
 ## Known limits

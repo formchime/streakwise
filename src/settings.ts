@@ -246,7 +246,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 		if (!FREE_BUILD && this.plugin.license.isConfigured()) {
 			display.push({
 				name: 'PNG export folder',
-				desc: 'Pro. Exported images are saved inside your vault.',
+				desc: 'Pro. Exported images, CSV files and summaries are saved inside your vault.',
 				render: (st) => { st.addText((t) => t.setValue(s.exportFolder)
 					.onChange((v) => { void this.applyChange((x) => { x.exportFolder = v.trim(); }); })); },
 			});
@@ -311,7 +311,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			if (needsBuy) {
 				// S-34: hidden until the region is known; shown if the request fails; hidden if blocked.
 				// The bundle sentence stays on this row so it hides with Buy (Pro already on, or region blocked).
-				const buyBase = 'Flexible streaks (weekly goal, weekdays only, rest days, freezes), month, week, quarter and YTD views, several habits per block, PNG export. '
+				const buyBase = 'Flexible streaks (weekly goal, weekdays only, rest days, freezes), month, week, quarter and YTD views, several habits per block, PNG export, and CSV export. '
 					+ 'US$12 once (plus tax), all future updates, 5 devices, 14-day refund; not available in Japan (see README).';
 				buyRows.push({
 					name: 'Get Streakwise Pro',
@@ -361,7 +361,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			}
 			rows.push({
 				name: 'License key',
-				desc: 'Pro adds flexible streaks, month, week, quarter and year-to-date views, multiple habits and PNG export. '
+				desc: 'Pro adds flexible streaks, month, week, quarter and year-to-date views, multiple habits, PNG export and CSV export. '
 					+ (this.plugin.keyStore.kind === 'keychain'
 						? 'The key is stored in Obsidian Keychain, not in your vault files. '
 						: '⚠ Your Obsidian version has no Keychain, so the key is stored in plain text in this plugin\'s data.json in your vault. '
@@ -394,7 +394,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			rows: [{
 				name: 'Streakwise Pro — coming soon',
 				desc: 'Free version: yearly heatmap and daily streak of one habit. Planned for Pro: flexible streaks, month, week, quarter and '
-					+ 'year-to-date views, multiple habits and PNG export.',
+					+ 'year-to-date views, multiple habits, PNG export and CSV export.',
 			}],
 		};
 	}
