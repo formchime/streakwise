@@ -153,7 +153,7 @@ export function appendExternalLink<T extends LinkHost>(parent: T, text: string, 
 	return a;
 }
 
-/** Product page, then the four-plugin bundle sentence. Both are static links. */
+/** Product page, then the six-plugin bundle sentence. Both are static links. */
 export function appendProPageLinks<T extends LinkHost>(parent: T, openUrl: (url: string) => void): T {
 	const row = parent.createDiv({ cls: 'sw-pro-links' }) as T;
 	appendExternalLink(row, 'Product page', PRODUCT_URL, openUrl);

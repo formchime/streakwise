@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- The Pro settings row, the streak-save line and the milestone lines now describe the Obsidian Pro bundle as all six Pro licenses (Importwise, Binderwise, Sheetwise, Passagewise, Streakwise and Docxwise): US$39 once instead of US$76 (save US$37). The sentence is still static text with a link to https://formchime.com/obsidian-bundle/; nothing is loaded from the internet. Pro price is unchanged.
+
 ## 0.5.0
 
 - **Check in today** on the heatmap, in the block menu, and as a command. It writes the habit into today's daily-note frontmatter and creates the note if needed. Amount habits ask for today's number. Undo writes `false`.

@@ -4,7 +4,7 @@ let seq = 0;
 
 /** Static bundle sentence. Not loaded from the network. */
 export const BUNDLE_URL = 'https://formchime.com/obsidian-bundle/';
-export const BUNDLE_MENTION = 'Using more than one FormChime plugin? All four Pro licenses are US$39 once instead of US$55.';
+export const BUNDLE_MENTION = 'Using more than one FormChime plugin? All six Pro licenses (Importwise, Binderwise, Sheetwise, Passagewise, Streakwise, Docxwise) are US$39 once instead of US$76.';
 /** Shown under Buy only after checkout actually opens. Not saved. */
 export const PAID_GUIDANCE = 'Paid? Polar emails your license key. Paste it into License key below and press Activate. No email? Check spam or sign in at polar.sh/formchime/portal.';
 
