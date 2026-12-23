@@ -164,6 +164,6 @@ Other plugins from FormChime, each with a free version:
 - [Sheetwise](https://formchime.com/sheetwise/): imports an Excel or CSV file as a Markdown table and exports a Markdown table to `.xlsx`. [Guide](https://formchime.com/excel-to-obsidian/)
 - [Mapwise](https://formchime.com/mapwise/): shows a note as a mind map built from its headings and lists. [Guide](https://formchime.com/obsidian-mind-map/)
 
-Using more than one? The [Obsidian Pro bundle](https://formchime.com/obsidian-bundle/) unlocks Streakwise, Docxwise, Passagewise and Importwise Pro for US$39 once instead of US$55.
+Using more than one? The [Obsidian Pro bundle](https://formchime.com/obsidian-bundle/) unlocks all six Pro licenses (Importwise, Binderwise, Sheetwise, Passagewise, Streakwise and Docxwise) for US$39 once instead of US$76 (save US$37).
 
 See how all seven plugins fit together in order (01–07): [FormChime Obsidian Workflow](https://formchime.com/obsidian-workflow/).
