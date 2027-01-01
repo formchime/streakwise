@@ -5,7 +5,9 @@ import { CHECKOUT_URL, HttpGetJson } from './license/checkout';
 import { BuyGate } from './license/buyGate';
 import { ConsentState, openCheckoutIfConsented } from './license/consent';
 import { BUNDLE_MENTION, BUNDLE_URL, appendBundleMention, buildConsentBlock } from './license/consentUi';
+import { Notice } from 'obsidian';
 import { PRODUCT_URL, appendExternalLink } from './ui/proOffer';
+import { appendBundleButton, renderComparisonTable, renderLicenseFeedback } from './upgradeUi';
 import { obsidianHttpGetJson } from './license/obsidianHttp';
 import { PALETTES, Palette } from './core/blockConfig';
 import { WeekStart } from './core/dates';
@@ -23,6 +25,8 @@ export interface StreakwiseSettings extends SourceSettings, HabitSourceSettings 
 	palette: Palette;
 	exportFolder: string;
 	proHintDismissed: boolean;
+	freeUseCount: number;
+	milestoneOfferDismissed: boolean;
 	streakSaveHintDismissed: boolean;
 	/** Highest closed streak milestone (7, 30, 100, 365). 0 when none has been closed. */
 	proMilestoneDismissed: number;
@@ -40,6 +44,8 @@ export const DEFAULT_SETTINGS: StreakwiseSettings = {
 	palette: 'accent',
 	exportFolder: 'Streakwise exports',
 	proHintDismissed: false,
+	freeUseCount: 0,
+	milestoneOfferDismissed: false,
 	streakSaveHintDismissed: false,
 	proMilestoneDismissed: 0,
 	proMilestoneCooldownUntil: '',
@@ -307,6 +313,29 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			}];
 			// m-01: a user who already has a key (e.g. device released) needs Activate first; Buy Pro goes below it.
 			const keyFirst = !!lic.state.key;
+			if (needsBuy) {
+				rows.push({
+					name: 'Free vs Pro',
+					render: (st) => {
+						const infoEl = (st as unknown as { infoEl?: HTMLElement }).infoEl ?? st.settingEl;
+						renderComparisonTable(infoEl, {
+							proTitle: 'Streakwise Pro (US$12 once)',
+							freeItems: [
+								'Yearly habit heatmap & daily streaks',
+								'1 habit per code block',
+								'Daily note check-in command & bar',
+								'Desktop & mobile, works offline',
+							],
+							proItems: [
+								'Flexible streaks (weekly goal, weekdays, rest days, 2 freezes/month)',
+								'Month, week, quarter & year-to-date views',
+								'Multiple habits per code block',
+								'PNG & CSV export',
+							],
+						});
+					},
+				});
+			}
 			const buyRows: Row[] = [];
 			if (needsBuy) {
 				// S-34: hidden until the region is known; shown if the request fails; hidden if blocked.
@@ -337,6 +366,7 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 							appendExternalLink(mention, 'Product page', PRODUCT_URL, openUrl);
 						}
 						buildConsentBlock(infoEl, consent, () => this.openCheckout?.() ?? false, openUrl);
+						appendBundleButton(infoEl, openUrl);
 						this.legacyBuyEl = st.settingEl;
 					},
 				});
@@ -361,28 +391,41 @@ export class StreakwiseSettingTab extends PluginSettingTab {
 			}
 			rows.push({
 				name: 'License key',
-				desc: 'Pro adds flexible streaks, month, week, quarter and year-to-date views, multiple habits, PNG export and CSV export. '
-					+ (this.plugin.keyStore.kind === 'keychain'
-						? 'The key is stored in Obsidian Keychain, not in your vault files. '
-						: '⚠ Your Obsidian version has no Keychain, so the key is stored in plain text in this plugin\'s data.json in your vault. '
-							+ 'If your vault is synced or kept in git, the key goes with it. Update Obsidian to 1.11.4 or later to keep it in Keychain. ')
-					+ 'It is sent only to Polar (api.polar.sh): when you press Activate or Remove, then at most once a day, or on every startup while a stored key isn\'t unlocking Pro. '
-					+ 'On a new device, paste the key and press Activate; it does not activate by itself. Up to 5 devices; to free one, deactivate it in the Polar customer portal.',
+				desc: (this.plugin.keyStore.kind === 'keychain'
+					? 'Kept in Obsidian Keychain, not in your vault. '
+					: 'Your Obsidian version has no Keychain, so the key is kept in plain text in data.json. Update Obsidian to 1.11.4+ for Keychain. ')
+					+ 'Sent only to Polar (api.polar.sh) on Activate/Remove, then at most once a day. Up to 5 devices.',
 				render: (st) => {
+					const infoEl = (st as unknown as { infoEl?: HTMLElement }).infoEl ?? st.settingEl;
 					st.addText((t) => {
 						t.inputEl.type = 'password';
 						t.setPlaceholder('License key').setValue(this.keyDraft)
-							.onChange((v) => { this.keyDraft = v; });
+							.onChange((v) => { this.keyDraft = v.trim(); });
 					})
 						.addButton((b) => b.setButtonText('Activate').setCta().onClick(async () => {
+							if (!this.keyDraft.trim()) { new Notice('Paste your license key first.'); return; }
 							b.setDisabled(true);
-							await lic.activate(this.keyDraft, '');
-							this.refresh();
+							try {
+								await lic.activate(this.keyDraft.trim(), '');
+								if (lic.isPro()) new Notice('Streakwise Pro activated! All Pro features are now unlocked.');
+								else new Notice(`Couldn't activate license key: ${lic.state.message || 'Please check the key and try again.'}`, 8000);
+							} finally {
+								b.setDisabled(false);
+								this.refresh();
+							}
 						}))
 						.addButton((b) => b.setButtonText('Remove').onClick(async () => {
 							await lic.clear();
+							new Notice('License key removed.');
 							this.refresh();
 						}));
+					renderLicenseFeedback(infoEl, {
+						isPro: lic.isPro(),
+						status: lic.state.status,
+						message: lic.state.message ?? '',
+						graceDaysLeft: lic.graceDaysLeft(),
+						hasKey: !!lic.state.key,
+					});
 				},
 			});
 			if (keyFirst) rows.push(...buyRows);
