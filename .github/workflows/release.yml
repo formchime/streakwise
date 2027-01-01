@@ -11,6 +11,10 @@ permissions:
   id-token: write
   attestations: write
 
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -66,5 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
-            --title "$GITHUB_REF_NAME" --notes "Streakwise $GITHUB_REF_NAME"
+          set -euo pipefail
+          printf 'Streakwise %s' "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+          export RELEASE_NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          node .github/scripts/publish-release.cjs
